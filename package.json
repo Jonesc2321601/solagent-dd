@@ -1,0 +1,19 @@
+{
+  "name": "solagent-dd",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A due-diligence agent for Solana tokens: it plans, calls tools, and writes a memo in which every number carries the source it came from.",
+  "type": "module",
+  "bin": {
+    "solagent-dd": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dd": "node src/cli.js",
+    "mcp": "node src/cli.js --mcp",
+    "test": "node test/run.js"
+  },
+  "license": "MIT"
+}

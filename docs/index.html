@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>solagent-dd — token due diligence you can audit</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --line: #232c38;
+    --ink: #e6edf3; --dim: #8b98a8; --accent: #5eead4; --warn: #f0b429;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 56px 24px 96px; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.02em; }
+  h1 code { color: var(--accent); font-weight: 600; }
+  .lede { color: var(--dim); font-size: 18px; margin: 0 0 32px; max-width: 62ch; }
+  .rule { height: 1px; background: var(--line); margin: 40px 0; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 0 0 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+  .card p { margin: 0; color: var(--dim); font-size: 15px; }
+  .memo { margin: 32px 0 0; }
+  .memo h2 { font-size: 17px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 20px; overflow-x: auto; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color: #cfd8e3; white-space: pre-wrap;
+  }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
+  .cmd { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  footer { color: var(--dim); font-size: 14px; margin-top: 48px; }
+  a { color: var(--accent); }
+  .note { color: var(--warn); }
+</style>
+<main>
+  <h1><code>solagent-dd</code> — token due diligence you can audit</h1>
+  <p class="lede">
+    Hand it a Solana mint. It plans a five-step investigation, calls its own tools,
+    keeps every figure next to the endpoint that produced it, and writes a memo where
+    each number carries a citation. What it could not read is printed as
+    <code>no data</code> — never as a zero.
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Every figure is cited</h3>
+      <p>A number with no tool result behind it is not printed. The source table at the
+      bottom of each memo lists the endpoint and the read time for every marker.</p>
+    </div>
+    <div class="card">
+      <h3>Missing stays missing</h3>
+      <p>When a public RPC rate-limits the holder call, the verdict drops to
+      “2 signals measured, 2 not measured” instead of pretending the token is clean.</p>
+    </div>
+    <div class="card">
+      <h3>The narrator cannot invent</h3>
+      <p>The optional model paragraph is filtered sentence by sentence against the memo;
+      any number the evidence does not contain takes the whole sentence out.</p>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+  <h2 style="font-size:20px;margin:0 0 12px">Same tools, two different answers</h2>
+  <p class="lede" style="margin-bottom:0">
+    Both memos below are unedited output from real runs, generated offline with
+    <code>node src/cli.js &lt;mint&gt;</code>. Reading them side by side is the whole pitch:
+    USDC fails on supply control, WIF passes it, and both are honest about the signal
+    neither could measure.
+  </p>
+
+    <section class="memo">
+      <h2>USDC — a token with live mint and freeze authority</h2>
+      <pre># USD Coin (USDC) — due diligence
+
+mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-02T11:17:52.904Z
+
+Verdict: **high risk on the 2 signals measured, 2 not measured**.
+- the mint authority is still live, so supply can be increased
+- the freeze authority is still live, so balances can be frozen
+
+## What the market says
+- price $1.00 [1], 24h move no data [1]
+- market cap $68.70b [1], supply 8,367,327,147 [1]
+  supply figure divided by 10^6 to leave base units
+
+## Can you get out
+- liquidity $313.88m across 20 pools [2]
+  measured as token-level reserve across all pools
+- deepest pool GRAM / USDC holds $9.94b [2]
+  the provider&#x27;s pool reserve is larger than its own token reserve, so the two disagree; treat both figures as indicative and read the pool yourself before sizing a trade
+- 24h volume $83.07m, buys 42138 against sells 39774 [2]
+- oldest pool opened 215.5 days ago [2]
+
+## Can supply be changed
+- mint authority `BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG` [3]
+- freeze authority `7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar` [3]
+- node answered at epoch 1103, slot 476,548,776 [3]
+
+## Who holds it
+- no data: Solana RPC error: Too many requests for a specific RPC call
+
+## Not measured
+- dd_holders: Solana RPC error: Too many requests for a specific RPC call
+- dd_comps: comparables need a Coingecko key
+
+Sources
+
+[1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+     read at 2026-12-02T11:17:53.596Z
+[2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
+     read at 2026-12-02T11:17:54.032Z
+[3] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
+     read at 2026-12-02T11:17:54.450Z
+[4] dd_holders — https://api.mainnet-beta.solana.com
+     no data: Solana RPC error: Too many requests for a specific RPC call
+[5] dd_comps — https://api.coingecko.com/api/v3/coins
+     no data: comparables need a Coingecko key
+
+Every figure above is followed by the source it came from. Where a tool could not
+answer, the memo says no data instead of guessing.</pre>
+    </section>
+
+    <section class="memo">
+      <h2>dogwifhat — the same tools, opposite answer on supply control</h2>
+      <pre># dogwifhat ($WIF) — due diligence
+
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-02T11:17:54.585Z
+
+Verdict: **low risk on the 2 signals measured, 2 not measured**.
+
+## What the market says
+- price $0.14 [1], 24h move no data [1]
+- market cap $136.34m [1], supply 998,836,273 [1]
+  supply figure divided by 10^6 to leave base units
+
+## Can you get out
+- liquidity $2.71m across 20 pools [2]
+  measured as token-level reserve across all pools
+- deepest pool $WIF / SOL holds $3.98m [2]
+- 24h volume $265.4k, buys 4588 against sells 4656 [2]
+- oldest pool opened 1107.6 days ago [2]
+
+## Can supply be changed
+- mint authority none [3]
+- freeze authority none [3]
+- node answered at epoch 1103, slot 476,548,786 [3]
+
+## Who holds it
+- no data: Solana RPC error: Too many requests for a specific RPC call
+
+## Not measured
+- dd_holders: Solana RPC error: Too many requests for a specific RPC call
+- dd_comps: comparables need a Coingecko key
+
+Sources
+
+[1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm
+     read at 2026-12-02T11:17:55.331Z
+[2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/pools?page=1
+     read at 2026-12-02T11:17:55.945Z
+[3] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
+     read at 2026-12-02T11:17:56.356Z
+[4] dd_holders — https://api.mainnet-beta.solana.com
+     no data: Solana RPC error: Too many requests for a specific RPC call
+[5] dd_comps — https://api.coingecko.com/api/v3/coins
+     no data: comparables need a Coingecko key
+
+Every figure above is followed by the source it came from. Where a tool could not
+answer, the memo says no data instead of guessing.</pre>
+    </section>
+
+  <div class="rule"></div>
+  <h2 style="font-size:20px;margin:0 0 12px">Run the same thing</h2>
+  <div class="cmd"><code>git clone https://github.com/Jonesc2321601/solagent-dd &amp;&amp; cd solagent-dd<br>
+cp .env.example .env<br>
+node src/cli.js EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v<br>
+node src/cli.js --mcp&nbsp;&nbsp;# the same five tools over stdio MCP<br>
+node test/run.js&nbsp;&nbsp;# 9 offline tests, no network</code></div>
+
+  <footer>
+    Built for the Superteam × Coingecko <strong>Long Tail</strong> hackathon,
+    track <em>AI agents with Coingecko data</em>. Source:
+    <a href="https://github.com/Jonesc2321601/solagent-dd">github.com/Jonesc2321601/solagent-dd</a>.
+    MIT licensed.
+  </footer>
+</main>
+</html>

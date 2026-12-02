@@ -1,0 +1,139 @@
+// Offline tests. They pin the two things that make this tool worth trusting:
+// a missing reading stays missing, and a sentence with an unsupported number
+// never reaches the reader. No network is touched here.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PassThrough } from "node:stream";
+import { compactUsd, pct, days, renderMemo, guardProse, allowedNumbers } from "../src/memo.js";
+import { verdictOf, PLAN } from "../src/agent.js";
+import { serveMcp } from "../src/mcp.js";
+import { parseArgs } from "../src/cli.js";
+
+const MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+function bundle(overrides = {}) {
+  const evidence = [
+    { n: 1, tool: "dd_token", label: "geckoterminal token", endpoint: "https://api.geckoterminal.com/x", at: "2026-12-02T10:00:00Z",
+      value: { mint: MINT, name: "USD Coin", symbol: "USDC", priceUsd: 1.0001, marketCapUsd: 61000000000, totalSupply: 61000000000, fdvUsd: null, priceChange24h: 0.02 } },
+    { n: 2, tool: "dd_pools", label: "geckoterminal pools", endpoint: "https://api.geckoterminal.com/x/pools", at: "2026-12-02T10:00:01Z",
+      value: { pools: 12, liquidityUsd: 900000, deepestPoolUsd: 400000, deepestPool: "USDC / SOL", volume24h: 1200000, buys24h: 900, sells24h: 1000, oldestPoolHours: 5169.6 } },
+    { n: 3, tool: "dd_authorities", label: "solana rpc getAccountInfo", endpoint: "https://api.mainnet-beta.solana.com", at: "2026-12-02T10:00:02Z",
+      value: { owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", decimals: 6, supply: 61000000000, mintAuthority: null, freezeAuthority: null, epoch: 700, slot: 300000000 } },
+    { n: 4, tool: "dd_holders", missing: true, reason: "429 Too many requests for a specific RPC call", endpoint: "https://api.mainnet-beta.solana.com" },
+    { n: 5, tool: "dd_comps", missing: true, reason: "comparables need a Coingecko key", endpoint: "https://api.coingecko.com/api/v3/coins" },
+  ];
+  return {
+    mint: MINT,
+    startedAt: "2026-12-02T10:00:00Z",
+    evidence,
+    measured: evidence.filter((item) => !item.missing).length,
+    missing: evidence.filter((item) => item.missing).map((item) => ({ tool: item.tool, reason: item.reason, endpoint: item.endpoint })),
+    ...overrides,
+  };
+}
+
+test("formatting keeps magnitudes honest", () => {
+  assert.equal(compactUsd(900000), "$900.0k");
+  assert.equal(compactUsd(4000000), "$4.00m");
+  assert.equal(compactUsd(61000000000), "$61.00b");
+  assert.equal(compactUsd(null), "no data");
+  assert.equal(pct(0.65), "65.0%");
+  assert.equal(days(5169.6), "215.4 days");
+  assert.equal(days(4), "4.0 hours");
+});
+
+test("the memo cites every figure and keeps missing readings visible", () => {
+  const memo = renderMemo(bundle(), verdictOf(bundle()));
+  assert.match(memo, /USD Coin \(USDC\) — due diligence/);
+  assert.match(memo, /liquidity \$900\.0k across 12 pools \[2\]/);
+  assert.match(memo, /oldest pool opened 215\.4 days ago \[2\]/);
+  assert.match(memo, /mint authority none \[3\]/);
+  assert.match(memo, /no data: 429 Too many requests/);
+  assert.match(memo, /## Not measured/);
+  assert.match(memo, /\[5\] dd_comps — https:\/\/api\.coingecko\.com/);
+  assert.doesNotMatch(memo, /\[4\] solana rpc getTokenLargestAccounts[\s\S]*read at/);
+});
+
+test("a missing signal is not a zero and not a pass", () => {
+  const complete = verdictOf(bundle());
+  assert.equal(complete.used, 2);
+  assert.equal(complete.level, "low");
+  assert.deepEqual(complete.unmeasured.sort(), ["dd_comps", "dd_holders"]);
+
+  const blind = bundle({
+    evidence: [{ n: 1, tool: "dd_token", missing: true, reason: "no market endpoint answered", endpoint: "x" }],
+    measured: 0,
+    missing: [{ tool: "dd_token", reason: "no market endpoint answered", endpoint: "x" }],
+  });
+  const verdict = verdictOf(blind);
+  assert.equal(verdict.used, 0);
+  assert.equal(verdict.summary, "nothing could be measured");
+  assert.match(renderMemo(blind, verdict), /no data: no market endpoint answered/);
+});
+
+test("live mint authority and thin liquidity push the verdict to high", () => {
+  const risky = bundle();
+  risky.evidence[1].value.liquidityUsd = 9000;
+  risky.evidence[1].value.oldestPoolHours = 3;
+  risky.evidence[2].value.mintAuthority = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+  const verdict = verdictOf(risky);
+  assert.equal(verdict.level, "high");
+  assert.ok(verdict.reasons.some((line) => /mint authority is still live/.test(line)));
+  assert.ok(verdict.reasons.some((line) => /liquidity is only 9000 USD/.test(line)));
+  assert.ok(verdict.reasons.some((line) => /oldest pool is under a day old/.test(line)));
+});
+
+test("prose with a number the memo does not contain is dropped whole", () => {
+  const memo = renderMemo(bundle(), verdictOf(bundle()));
+  const prose = "Liquidity sits at $900.0k across 12 pools. The token trades at $4.20 with a 900% gain. Supply cannot be changed.";
+  const guarded = guardProse(prose, memo);
+  assert.equal(guarded.dropped.length, 1);
+  assert.match(guarded.dropped[0].sentence, /\$4\.20/);
+  assert.match(guarded.text, /Liquidity sits at \$900\.0k/);
+  assert.match(guarded.text, /Supply cannot be changed/);
+  assert.doesNotMatch(guarded.text, /900%/);
+});
+
+test("the guard compares numbers, not strings", () => {
+  const memo = "liquidity $900.0k across 12 pools";
+  const allowed = allowedNumbers(memo);
+  assert.ok(allowed.has("900.0k") || allowed.has("900"));
+  const guarded = guardProse("There are 12 pools.", memo);
+  assert.equal(guarded.dropped.length, 0);
+});
+
+test("the plan is the plan, and it always ends with the comparables", () => {
+  assert.deepEqual(PLAN.map((step) => step.tool), ["dd_token", "dd_pools", "dd_authorities", "dd_holders", "dd_comps"]);
+});
+
+test("cli parses a mint, flags and --key=value forms", () => {
+  const parsed = parseArgs([MINT, "--json", "--rpc=https://example", "--prose", "hello"]);
+  assert.equal(parsed.mint, MINT);
+  assert.equal(parsed.json, true);
+  assert.equal(parsed.rpc, "https://example");
+  assert.equal(parsed.prose, "hello");
+  assert.throws(() => parseArgs(["--nope"]), /unknown option/);
+  assert.throws(() => parseArgs([MINT, "extra"]), /unexpected argument/);
+});
+
+test("the mcp server lists the five tools and refuses unknown ones", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const chunks = [];
+  output.on("data", (chunk) => chunks.push(chunk.toString("utf8")));
+  const done = serveMcp({ input, output });
+
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" })}\n`);
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nope" } })}\n`);
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 4, method: "bogus" })}\n`);
+  input.end();
+  await done;
+
+  const replies = chunks.join("").trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(replies[0].result.serverInfo.name, "solagent-dd");
+  assert.deepEqual(replies[1].result.tools.map((tool) => tool.name), ["dd_token", "dd_pools", "dd_holders", "dd_authorities", "dd_comps"]);
+  assert.equal(replies[2].error.code, -32602);
+  assert.equal(replies[3].error.code, -32601);
+});

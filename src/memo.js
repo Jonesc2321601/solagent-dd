@@ -1,0 +1,160 @@
+// Rendering, and the guard that makes the memo trustworthy: every figure is
+// printed from the evidence bundle, and any prose sentence carrying a number
+// that the bundle does not already contain is dropped before it can ship.
+
+const CITATION = /^\[(\d+)\]$/;
+
+export function compactUsd(value) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "no data";
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return `$${(value / 1e9).toFixed(2)}b`;
+  if (abs >= 1e6) return `$${(value / 1e6).toFixed(2)}m`;
+  if (abs >= 1e3) return `$${(value / 1e3).toFixed(1)}k`;
+  return `$${value.toFixed(2)}`;
+}
+
+export function pct(value, digits = 1) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "no data";
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+export function days(hours) {
+  if (hours === null || hours === undefined || !Number.isFinite(hours)) return "no data";
+  if (hours < 24) return `${hours.toFixed(1)} hours`;
+  return `${(hours / 24).toFixed(1)} days`;
+}
+
+function number(value, digits = 2) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "no data";
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+
+// The source table: one row per tool call, missing ones included, because the
+// point of the memo is that a reader can audit it.
+function sourceTable(evidence) {
+  const lines = ["Sources", ""];
+  for (const item of evidence) {
+    const head = `[${item.n}] ${item.label || item.tool} — ${item.endpoint}`;
+    lines.push(head);
+    lines.push(item.missing ? `     no data: ${item.reason}` : `     read at ${item.at}`);
+  }
+  return lines;
+}
+
+export function renderMemo(bundle, verdict) {
+  const by = (tool) => bundle.evidence.find((item) => item.tool === tool && !item.missing);
+  const token = by("dd_token");
+  const pools = by("dd_pools");
+  const authorities = by("dd_authorities");
+  const holders = by("dd_holders");
+  const comps = by("dd_comps");
+
+  const name = token ? `${token.value.name || token.value.symbol} (${token.value.symbol})` : bundle.mint;
+  const lines = [];
+  lines.push(`# ${name} — due diligence`);
+  lines.push("");
+  lines.push(`mint \`${bundle.mint}\`, run ${bundle.startedAt}`);
+  lines.push("");
+  lines.push(`Verdict: **${verdict.summary}**.`);
+  if (verdict.reasons.length) {
+    for (const reason of verdict.reasons) lines.push(`- ${reason}`);
+  }
+  lines.push("");
+
+  lines.push("## What the market says");
+  if (token) {
+    lines.push(`- price ${compactUsd(token.value.priceUsd)} [${token.n}], 24h move ${token.value.priceChange24h === null ? "no data" : `${token.value.priceChange24h.toFixed(1)}%`} [${token.n}]`);
+    lines.push(`- market cap ${compactUsd(token.value.marketCapUsd)} [${token.n}], supply ${number(token.value.totalSupply, 0)} [${token.n}]`);
+    if (token.value.supplyConverted) lines.push(`  supply figure ${token.value.supplyConverted}`);
+  } else {
+    lines.push("- no data: no market endpoint answered (see Sources)");
+  }
+  if (comps) {
+    lines.push(`- category ${comps.value.category || "unlabelled"} [${comps.n}], peers move ${comps.value.change7d === null ? "no data" : `${comps.value.change7d.toFixed(1)}%`} over 7 days [${comps.n}]`);
+  }
+  lines.push("");
+
+  lines.push("## Can you get out");
+  if (pools) {
+    const liquidity = bundle.liquidityUsd ?? pools.value.liquidityUsd;
+    lines.push(`- liquidity ${compactUsd(liquidity)} across ${pools.value.pools} pools [${pools.n}]`);
+    if (bundle.liquidityBasis) lines.push(`  measured as ${bundle.liquidityBasis}`);
+    lines.push(`- deepest pool ${pools.value.deepestPool || "unnamed"} holds ${compactUsd(pools.value.deepestPoolUsd)} [${pools.n}]`);
+    if (liquidity && pools.value.deepestPoolUsd && pools.value.deepestPoolUsd > liquidity * 1.5) {
+      lines.push("  the provider's pool reserve is larger than its own token reserve, so the two disagree; treat both figures as indicative and read the pool yourself before sizing a trade");
+    }
+    lines.push(`- 24h volume ${compactUsd(pools.value.volume24h)}, buys ${pools.value.buys24h} against sells ${pools.value.sells24h} [${pools.n}]`);
+    lines.push(`- oldest pool opened ${days(pools.value.oldestPoolHours)} ago [${pools.n}]`);
+  } else {
+    lines.push("- no data: no pool endpoint answered, so exit liquidity is unknown");
+  }
+  lines.push("");
+
+  lines.push("## Can supply be changed");
+  if (authorities) {
+    lines.push(`- mint authority ${authorities.value.mintAuthority ? `\`${authorities.value.mintAuthority}\`` : "none"} [${authorities.n}]`);
+    lines.push(`- freeze authority ${authorities.value.freezeAuthority ? `\`${authorities.value.freezeAuthority}\`` : "none"} [${authorities.n}]`);
+    lines.push(`- node answered at epoch ${authorities.value.epoch}, slot ${number(authorities.value.slot, 0)} [${authorities.n}]`);
+  } else {
+    lines.push("- no data: the RPC did not return the mint account");
+  }
+  lines.push("");
+
+  lines.push("## Who holds it");
+  if (holders && holders.value.top10Share !== null) {
+    lines.push(`- top ${holders.value.accounts} accounts hold ${pct(holders.value.top10Share)} of supply [${holders.n}]`);
+    lines.push(`- largest single account ${number(holders.value.largest, 2)} tokens [${holders.n}]`);
+  } else {
+    const reason = bundle.missing.find((item) => item.tool === "dd_holders");
+    lines.push(`- no data: ${reason ? reason.reason : "holder balances were not read"}`);
+  }
+  lines.push("");
+
+  if (bundle.missing.length) {
+    lines.push("## Not measured");
+    for (const item of bundle.missing) lines.push(`- ${item.tool}: ${item.reason}`);
+    lines.push("");
+  }
+
+  lines.push(...sourceTable(bundle.evidence));
+  lines.push("");
+  lines.push("Every figure above is followed by the source it came from. Where a tool could not");
+  lines.push("answer, the memo says no data instead of guessing.");
+  return lines.join("\n");
+}
+
+// Numbers that the memo itself already contains: the allowed set for any prose
+// that a model adds on top.
+export function allowedNumbers(text) {
+  const found = new Set();
+  for (const match of text.matchAll(/\d[\d,]*\.?\d*/g)) {
+    found.add(match[0].replace(/,/g, "").replace(/\.0+$/, ""));
+    found.add(match[0]);
+  }
+  return found;
+}
+
+// Drop every sentence that carries a number the evidence does not support.
+export function guardProse(prose, memoText) {
+  const allowed = allowedNumbers(memoText);
+  const kept = [];
+  const dropped = [];
+  for (const sentence of String(prose).split(/(?<=[.!?])\s+/)) {
+    const clean = sentence.trim();
+    if (!clean) continue;
+    const numbers = [...clean.matchAll(/\d[\d,]*\.?\d*/g)].map((m) => m[0]);
+    const bad = numbers.filter((value) => {
+      const plain = value.replace(/,/g, "").replace(/\.0+$/, "");
+      return !allowed.has(value) && !allowed.has(plain);
+    });
+    if (bad.length) dropped.push({ sentence: clean, numbers: bad });
+    else kept.push(clean);
+  }
+  return { text: kept.join(" "), dropped };
+}
+
+export function citationMarkers(text) {
+  return [...String(text).matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
+}
+
+export { CITATION };
