@@ -96,10 +96,10 @@ Sources
      read at 2026-12-02T11:17:55.331Z
 ```
 
-Two things in that output are the point of the tool. The supply figure arrived in
-base units and was divided by `10^decimals` — the memo says which conversion it
-applied. And the holder line is `no data` with the RPC's own words, not a zero:
-a token with an unread holder table is unmeasured, and the verdict says so
+Two parts of that output carry the argument. The supply figure arrived in base
+units and was divided by `10^decimals`; the memo says which conversion it
+applied. The holder line reads `no data` with the RPC's own words instead of a
+zero, and the verdict counts the signal as unmeasured
 (`2 signals measured, 2 not measured`).
 
 ## Why the citations are the point
