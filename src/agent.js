@@ -11,7 +11,7 @@ export const PLAN = [
   { tool: "dd_flow", ask: "whether money is arriving or leaving, and what an exit costs" },
   { tool: "dd_authorities", ask: "whether supply can still be changed" },
   { tool: "dd_holders", ask: "who holds the float", needsSupply: true },
-  { tool: "dd_comps", ask: "what same-category peers are worth", needsId: true, optional: true },
+  { tool: "dd_comps", ask: "what the token's own category pays for a dollar of volume", optional: true },
 ];
 
 // Run the plan. `onStep` is called before and after each step so the CLI can
@@ -58,8 +58,7 @@ export async function investigate(cfg, mint, options = {}) {
     ? "token-level reserve across all pools"
     : poolEvidence ? "sum of pool reserves, which counts the paired asset too" : "unknown";
 
-  const coingeckoId = token.missing ? "" : token.value.mint === mint ? id : "";
-  await run({ tool: "dd_comps", ask: PLAN[5].ask, run: () => ddComps(cfg, coingeckoId) });
+  await run({ tool: "dd_comps", ask: PLAN[5].ask, run: () => ddComps(cfg, mint) });
 
   return {
     mint,
@@ -166,12 +165,27 @@ export function verdictOf(bundle) {
     };
   }
 
+
+  const comps = get("dd_comps");
+  if (comps && comps.value.ratio !== null) {
+    used += 1;
+    const ratio = comps.value.ratio;
+    if (ratio >= 2) {
+      points -= 1;
+      reasons.push(`the token costs ${ratio}x what its own category pays per dollar of daily volume`);
+    } else if (ratio <= 0.5) {
+      reasons.push(`the token is priced at ${ratio}x its category, which the market rarely leaves alone`);
+    }
+  }
+
   const level = points >= 2 ? "low" : points >= 0 ? "medium" : "high";
   const unmeasured = bundle.missing.map((item) => item.tool);
+  const readings = bundle.evidence.filter((item) => !item.missing).length;
   const summary = used === 0
     ? "nothing could be measured"
-    : `${level} risk on the ${used} signal${used === 1 ? "" : "s"} measured` +
+    : `${level} risk from ${used} scored signal${used === 1 ? "" : "s"}, ${readings} reading${readings === 1 ? "" : "s"} in all` +
       (unmeasured.length ? `, ${unmeasured.length} not measured` : "");
+
 
   return { level, points, used, summary, reasons, unmeasured, flow: flowNote };
 }

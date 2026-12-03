@@ -7,6 +7,7 @@ import { getJson, rpcCall } from "./http.js";
 import { flowSummary, fetchTrades } from "./flow.js";
 import { readDistribution, distributionUrl } from "./holders.js";
 import { readReport, reportUrl } from "./rugcheck.js";
+import { readComps, HOST as COMPS_HOST } from "./comps.js";
 
 const ONCHAIN = "https://pro-api.coingecko.com/api/v3/onchain";
 const GECKO = "https://api.geckoterminal.com/api/v2";
@@ -384,29 +385,30 @@ export async function ddHolders(cfg, mint, supply) {
   };
 }
 
-export async function ddComps(cfg, id) {
-  if (!cfg.key) return missing("dd_comps", "comparables need a Coingecko key", "https://api.coingecko.com/api/v3/coins");
-  const base = cfg.plan === "pro" ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3";
-  const url = `${base}/coins/${id}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false`;
+// Comparables read the token the same way it reads its peers: fully diluted
+// value divided by 24h volume, on the public Coingecko API, no key required.
+// The token is looked up by contract address, because symbols collide and mints
+// do not.
+export async function ddComps(cfg, mint) {
+  const url = `${COMPS_HOST}/coins/solana/contract/${mint}`;
+  let read;
   try {
-    const body = await getJson(url, { headers: headers(cfg), proxy: cfg.proxy, timeoutMs: cfg.timeoutMs });
-    const market = body.market_data || {};
-    return {
-      tool: "dd_comps",
-      endpoint: url,
-      label: "coingecko coin",
-      value: {
-        coingeckoId: body.id,
-        category: body.categories && body.categories[0] ? body.categories[0] : null,
-        marketCapUsd: usd(market.market_cap ? market.market_cap.usd : null),
-        volume24hUsd: usd(market.total_volume ? market.total_volume.usd : null),
-        change7d: usd(market.price_change_percentage_7d),
-      },
-      at: new Date().toISOString(),
-    };
+    read = await readComps(cfg, mint);
   } catch (err) {
     return missing("dd_comps", err.message, url);
   }
+  const { value, coinUrl, names } = read;
+  const measured = value.ownMultiple !== null || value.medianMultiple !== null;
+  if (!measured) {
+    return missing("dd_comps", "coingecko filed the coin without a value and a volume to divide", coinUrl);
+  }
+  return {
+    tool: "dd_comps",
+    endpoint: coinUrl,
+    label: `coingecko ${value.categorySlug || value.category || "coin"} comparables, ${value.peers} peers`,
+    value: { ...value, peerNames: names.length ? names : null },
+    at: new Date().toISOString(),
+  };
 }
 
 export async function ddFlow(cfg, mint, pools) {
@@ -473,8 +475,8 @@ export const TOOL_SPECS = [
   },
   {
     name: "dd_comps",
-    description: "Same-category comparables from Coingecko: market cap, 24h volume and 7d move for a Coingecko coin id.",
-    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    run: (cfg, { id }) => ddComps(cfg, id),
+    description: "Comparables: the token's fully diluted value divided by its 24h volume, set against the median of the tokens Coingecko files in the same category.",
+    inputSchema: { type: "object", properties: { mint: { type: "string" } }, required: ["mint"] },
+    run: (cfg, { mint }) => ddComps(cfg, mint),
   },
 ];

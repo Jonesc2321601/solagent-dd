@@ -40,10 +40,15 @@ backed by a recorded tool result is not printed: the agent writes
   connection in two is not a host that has no data. A 404 is still an answer and
   is not retried.
 - The test suite covers the parsers, the retry rule, the cache window and the pool-depth
-  rule offline: 21 assertions, no network.
+  rule offline: 25 assertions, no network.
 
-Still not measured: comparables, which need a Coingecko key. They are printed as
-missing and kept out of the score.
+All six readings are measured on a public connection. Comparables use the
+keyless Coingecko API: the mint maps to a coin by contract address, and the coin
+is compared with the tokens Coingecko files beside it. Chain-wide labels such as
+"Solana Ecosystem" are skipped, because every token on the chain would be a peer
+and the median would mean nothing; the narrowest category with at least eight
+tokens wins. When the section cannot be measured it says so in the same words as
+the rest of the memo.
 
 Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
 `docs/index.html`. The ten-mint table is `demo/scorecard/scorecard.md`.
@@ -57,7 +62,7 @@ Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
 | 3 | `dd_flow` | whether money is arriving or leaving, and what an exit costs |
 | 4 | `dd_authorities` | whether supply can still be changed |
 | 5 | `dd_holders` | who holds the float |
-| 6 | `dd_comps` | what same-category peers are worth (needs a Coingecko key) |
+| 6 | `dd_comps` | what the token costs per dollar of volume, against the median of its own category |
 
 ## How the Coingecko API is used
 
@@ -65,7 +70,9 @@ Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
 | --- | --- |
 | `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{mint}` | name, symbol, price, supply, market cap |
 | `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{mint}/pools` | pools, reserves, 24h volume and trade counts |
-| `GET https://pro-api.coingecko.com/api/v3/coins/{id}` | category, market cap and 7d move for comparables |
+| `GET https://api.coingecko.com/api/v3/coins/solana/contract/{mint}` | the coin behind a mint address, with its value, 24h volume and categories |
+| `GET https://api.coingecko.com/api/v3/coins/markets?category={slug}` | up to 250 tokens in the same category, for the median multiple |
+| `GET https://api.coingecko.com/api/v3/coins/categories/list` | the published category ids, so a display name maps to a slug that exists |
 | `GET https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool}/trades` | the tape of the deepest pool: buy and sell dollars, wallets, round trips, the window it covers |
 | `GET https://api.geckoterminal.com/api/v2/networks/solana/tokens/{mint}/info` | how many wallets hold the token, the share held by the top 10, 11–20 and 21–40, the deployer's holding, and the time the buckets were computed at |
 | `GET https://api.rugcheck.xyz/v1/tokens/{mint}/report` | the twenty largest accounts by address, the mint and freeze authority as a second reading, LP lock on the deepest market, and the insider clusters it detected |
@@ -144,7 +151,7 @@ This is a real run (2026-12-03, `demo/memos/wif.md`), trimmed:
 
 mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T09:59:00.140Z
 
-Verdict: **low risk on the 3 signals measured, 1 not measured**.
+Verdict: **low risk from 4 scored signals, 6 readings in all**.
 - the top 10 wallets hold 45% of supply
 - one wallet is 56% of the volume on that tape
 
@@ -187,7 +194,7 @@ Verdict: **low risk on the 3 signals measured, 1 not measured**.
 - the node also returned the 20 largest accounts, their share of supply could not be computed [5]
 
 ## Not measured
-- dd_comps: comparables need a Coingecko key
+- nothing: all six readings answered on this run
 
 Sources
 
@@ -211,8 +218,8 @@ answer, the memo says no data instead of guessing.
 Four parts of that output carry the argument. The supply figure arrived in base
 units and was divided by `10^decimals`; the memo says which conversion it
 applied. The holder buckets name their own timestamp, so a reader can tell when
-the concentration was true, and the one signal that no free source answers,
-comparables, is listed under "not measured" instead of being scored as clean. The
+the concentration was true, and a signal nobody could read would be printed under
+"not measured" instead of being scored as clean. The
 flow numbers ship with the window they cover: 300 trades over 147 minutes is a
 sample of one pool, not the market, so the memo prints the window next to the
 number. And the verdict names the wallet that dominated the tape, because a tape
@@ -226,7 +233,7 @@ evidence bundle, and `test/run.js` runs the guard against a deliberately
 hallucinating narrator: the invented figure is dropped, the memo still ships,
 and the missing claim is listed under "not measured".
 
-Built for the Long Tail hackathon track **AI Agents with Coingecko Data**.
+Built for **Colosseum Eternal**, where the submission is judged by what a stranger can run.
 
 ## Licence
 

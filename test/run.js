@@ -14,6 +14,7 @@ import { parseDistribution } from "../src/holders.js";
 import { isTransient } from "../src/http.js";
 import { topShares, deepestMarket, summariseReport } from "../src/rugcheck.js";
 import { depthTrusted, rowsFromPairs } from "../src/tools.js";
+import { multiple, median, slugFor, summariseComps } from "../src/comps.js";
 import { cacheFresh } from "../src/http.js";
 
 const MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -279,4 +280,58 @@ test("pairs from the second host land in the same row shape, trusted first", () 
   assert.equal(rows[1].trusted, false);
   assert.equal(rows[1].reserve, 8_000_000_000);
   assert.equal(rows[0].buys24h, null);
+});
+
+test("a multiple needs both sides, and the category slug falls back to a slug", () => {
+  assert.equal(multiple(200, 10), 20);
+  assert.equal(multiple(200, 0), null);
+  assert.equal(multiple(null, 10), null);
+  assert.equal(multiple("", 10), null);
+  assert.equal(multiple(0, 10), null);
+  assert.equal(slugFor("Decentralized Exchange (DEX)", [{ id: "decentralized-exchange", name: "Decentralized Exchange (DEX)" }]), "decentralized-exchange");
+  assert.equal(slugFor("Meme", []), "meme");
+  assert.equal(slugFor(null, []), null);
+});
+
+test("the median is the middle of an odd count and the mean of two in an even one", () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([]), null);
+  assert.equal(median([null, undefined, NaN, 5]), 5);
+});
+
+test("comparables put the token against its own category, and the token is not its own peer", () => {
+  const coin = {
+    id: "jupiter-exchange-solana",
+    symbol: "jup",
+    categories: ["Decentralized Exchange (DEX)"],
+    market_data: { fully_diluted_valuation: { usd: 1_475_231_426 }, total_volume: { usd: 43_948_520 }, market_cap: { usd: 900_000_000 } },
+  };
+  const peers = [
+    { id: "jupiter-exchange-solana", fully_diluted_valuation: 1_475_231_426, total_volume: 43_948_520 },
+    { id: "a", fully_diluted_valuation: 100, total_volume: 10 },
+    { id: "b", fully_diluted_valuation: 300, total_volume: 10 },
+    { id: "c", fully_diluted_valuation: 200, total_volume: 0 },
+  ];
+  const value = summariseComps({ coin, peers, categorySlug: "decentralized-exchange", peersWithBoth: 2 });
+  assert.equal(value.peers, 4);
+  assert.equal(value.ownMultiple, 33.57);
+  assert.equal(value.medianMultiple, 20);
+  assert.equal(value.ratio, 1.68);
+  assert.equal(value.category, "Decentralized Exchange (DEX)");
+  assert.equal(value.symbol, "JUP");
+  assert.equal(value.peersWithBoth, 2);
+});
+
+test("a coin with no value or no volume reports a missing multiple, never a zero", () => {
+  const value = summariseComps({
+    coin: { id: "x", symbol: "x", categories: ["Meme"], market_data: { fully_diluted_valuation: { usd: 0 }, total_volume: { usd: 10 } } },
+    peers: [],
+    categorySlug: "meme",
+    peersWithBoth: 0,
+  });
+  assert.equal(value.ownMultiple, null);
+  assert.equal(value.medianMultiple, null);
+  assert.equal(value.ratio, null);
+  assert.equal(value.peers, 0);
 });

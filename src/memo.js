@@ -24,6 +24,12 @@ export function days(hours) {
   return `${(hours / 24).toFixed(1)} days`;
 }
 
+// Two decimals lose small ratios: 0.03 would print as "0x" and read as free.
+function ratioText(ratio) {
+  if (ratio >= 0.1) return `${number(ratio, 1)}x`;
+  return `${Number(ratio.toPrecision(2))}x`;
+}
+
 function number(value, digits = 2) {
   if (value === null || value === undefined || !Number.isFinite(value)) return "no data";
   return value.toLocaleString("en-US", { maximumFractionDigits: digits });
@@ -71,7 +77,7 @@ export function renderMemo(bundle, verdict) {
     lines.push("- no data: no market endpoint answered (see Sources)");
   }
   if (comps) {
-    lines.push(`- category ${comps.value.category || "unlabelled"} [${comps.n}], peers move ${comps.value.change7d === null ? "no data" : `${comps.value.change7d.toFixed(1)}%`} over 7 days [${comps.n}]`);
+    lines.push(`- category ${comps.value.category || "unlabelled"}, ${comps.value.peers} peers measured [${comps.n}]`);
   }
   lines.push("");
 
@@ -128,6 +134,31 @@ export function renderMemo(bundle, verdict) {
   } else {
     const reason = bundle.missing.find((item) => item.tool === "dd_flow");
     lines.push(`- no data: ${reason ? reason.reason : "no trade tape was read"}`);
+  }
+  lines.push("");
+
+  lines.push("## What the category pays");
+  if (comps) {
+    const c = comps.value;
+    if (c.ownMultiple !== null) {
+      lines.push(`- this token costs ${number(c.ownMultiple, 1)}x its fully diluted value per dollar of daily volume [${comps.n}]`);
+    } else {
+      lines.push("- this token's multiple is not measured: the coin is filed without a value or a volume to divide [${comps.n}]");
+    }
+    if (c.medianMultiple !== null) {
+      const label = c.categorySlug || c.category || "its category";
+      lines.push(`- the median of ${c.peersWithBoth} of ${c.peers} tokens filed under ${label} costs ${number(c.medianMultiple, 1)}x [${comps.n}]`);
+    }
+    if (c.ratio !== null) {
+      lines.push(`- the token costs ${ratioText(c.ratio)} what its own category pays, so ${c.ratio >= 2 ? "its growth is already in the price" : c.ratio <= 0.5 ? "the price asks less of it than of its peers" : "it is priced in line with its peers"} [${comps.n}]`);
+      lines.push("  multiple is fully diluted value / 24h volume, the same division on both sides");
+    }
+    if (c.fdvUsd !== null) {
+      lines.push(`- fully diluted value ${compactUsd(c.fdvUsd)}, 24h volume ${compactUsd(c.volume24hUsd)} [${comps.n}]`);
+    }
+  } else {
+    const reason = bundle.missing.find((item) => item.tool === "dd_comps");
+    lines.push(`- no data: ${reason ? reason.reason : "no comparable set was read"}`);
   }
   lines.push("");
 

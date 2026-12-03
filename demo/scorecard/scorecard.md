@@ -1,6 +1,6 @@
 # Ten mints, the same six readings
 
-Run on 2026-12-03T09:56:39.398Z with `node scripts/scorecard.mjs`. Every column is a number the tool
+Run on 2026-12-03T12:19:24.842Z with `node scripts/scorecard.mjs`. Every column is a number the tool
 measured on this run; a cell that says no data is a reading a host refused, kept as no data.
 
 Verdict points: a token starts at 0, a live privilege or a concentrated float takes points away,
@@ -9,16 +9,16 @@ medium while any privilege is live, and scaled down when fewer than six signals 
 
 | token | verdict | measured | top 10 | top 1 | wallets | $10k exit | net on tape | tape wallets | mint / freeze | deepest pool |
 |---|---|---|---|---|---|---|---|---|---|---|
-| USDC | high -1 | 5/6 | 37.4% | no data | 9,630,484 | 0.36% | $78.1k | 74 | live / live | $17.43m in the deepest of 1 of 20 |
-| WIF | low +2 | 5/6 | 45.3% | 15.4% | 264,849 | 0.57% | $518 | 26 | none / none | $3.70m in the deepest of 20 |
-| JUP | medium +0 | 5/6 | 64.6% | no data | 825,253 | 0.97% | $-7.9k | 63 | none / none | $1.49m in the deepest of 20 |
-| Bonk | low +2 | 5/6 | 40.5% | no data | 1,021,258 | 5.05% | $57 | 89 | none / none | $200.7k in the deepest of 20 |
-| PYTH | low +2 | 5/6 | 45.6% | 12.7% | 297,480 | 4.03% | $-10.1k | 19 | none / none | $257.9k in the deepest of 20 |
-| JTO | low +2 | 5/6 | 49.2% | 21.3% | 89,443 | 1.93% | $6.4k | 91 | none / none | $601.6k in the deepest of 20 |
-| RAY | medium +0 | 5/6 | 82.9% | no data | 214,479 | 0.49% | $-5.8k | 38 | none / none | $5.38m in the deepest of 20 |
-| W | medium +1 | 5/6 | 35.2% | no data | 100,024 | 9.40% | $-1.4k | 62 | none / none | $99.9k in the deepest of 19 of 20 |
-| MEW | medium +0 | 5/6 | 76.8% | no data | 156,509 | 0.47% | $10.6k | 54 | none / none | $5.84m in the deepest of 18 of 20 |
-| PENGU | low +2 | 5/6 | 44.8% | no data | 562,454 | 0.77% | $-31.8k | 57 | none / none | $2.13m in the deepest of 19 of 20 |
+| USDC | high -1 | 6/6 | 36.5% | no data | 9,629,299 | 0.36% | $-18.3k | 111 | live / live | $16.90m in the deepest of 1 of 20 |
+| WIF | low +2 | 6/6 | 45.3% | 15.4% | 264,856 | 0.57% | $15.7k | 21 | none / none | $3.66m in the deepest of 20 |
+| JUP | medium +0 | 6/6 | 64.6% | 24.8% | 825,240 | 0.97% | $29.4k | 76 | none / none | $1.47m in the deepest of 20 |
+| Bonk | low +2 | 6/6 | 40.5% | 10.4% | 1,021,249 | 5.07% | $1.0k | 95 | none / none | $199.4k in the deepest of 20 |
+| PYTH | low +2 | 6/6 | 45.7% | 12.7% | 297,479 | 4.15% | $7.4k | 13 | none / none | $249.4k in the deepest of 20 |
+| JTO | low +2 | 6/6 | 49.2% | 21.3% | 89,449 | 2.01% | $520 | 80 | none / none | $574.9k in the deepest of 20 |
+| RAY | medium +0 | 6/6 | 82.9% | 25.0% | 214,487 | 0.49% | $-54.2k | 43 | none / none | $5.35m in the deepest of 20 |
+| W | medium +1 | 6/6 | 35.2% | 11.7% | 100,026 | 9.34% | $-1.5k | 67 | none / none | $100.7k in the deepest of 19 of 20 |
+| MEW | medium +0 | 6/6 | 76.8% | 38.3% | 156,503 | 0.48% | $7.5k | 45 | none / none | $5.68m in the deepest of 18 of 20 |
+| PENGU | low +2 | 6/6 | 44.9% | 9.1% | 562,461 | 0.78% | $-3.9k | 56 | none / none | $2.08m in the deepest of 19 of 20 |
 
 Columns: `top 10` and `top 1` are shares of supply from the holder sources named in the JSON; `$10k exit`
 is the round trip cost of selling $10,000 into the deepest pool, slippage plus fee; `net on tape` is buys
