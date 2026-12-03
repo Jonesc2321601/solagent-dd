@@ -3,11 +3,12 @@
 // The memo then prints "no data" and names the reason, so a reader can tell a
 // clean token from an unmeasured one.
 
-import { ddToken, ddPools, ddAuthorities, ddHolders, ddComps } from "./tools.js";
+import { ddToken, ddPools, ddAuthorities, ddHolders, ddComps, ddFlow } from "./tools.js";
 
 export const PLAN = [
   { tool: "dd_token", ask: "what the market says this mint is" },
   { tool: "dd_pools", ask: "whether there is liquidity to get out of" },
+  { tool: "dd_flow", ask: "whether money is arriving or leaving, and what an exit costs" },
   { tool: "dd_authorities", ask: "whether supply can still be changed" },
   { tool: "dd_holders", ask: "who holds the float", needsSupply: true },
   { tool: "dd_comps", ask: "what same-category peers are worth", needsId: true, optional: true },
@@ -31,11 +32,12 @@ export async function investigate(cfg, mint, options = {}) {
   };
 
   const token = await run({ tool: "dd_token", ask: PLAN[0].ask, run: () => ddToken(cfg, mint) });
-  await run({ tool: "dd_pools", ask: PLAN[1].ask, run: () => ddPools(cfg, mint) });
-  const authorities = await run({ tool: "dd_authorities", ask: PLAN[2].ask, run: () => ddAuthorities(cfg, mint) });
+  const pools = await run({ tool: "dd_pools", ask: PLAN[1].ask, run: () => ddPools(cfg, mint) });
+  await run({ tool: "dd_flow", ask: PLAN[2].ask, run: () => ddFlow(cfg, mint, pools) });
+  const authorities = await run({ tool: "dd_authorities", ask: PLAN[3].ask, run: () => ddAuthorities(cfg, mint) });
 
   const supply = authorities.missing ? null : authorities.value.supply;
-  await run({ tool: "dd_holders", ask: PLAN[3].ask, run: () => ddHolders(cfg, mint, supply) });
+  await run({ tool: "dd_holders", ask: PLAN[4].ask, run: () => ddHolders(cfg, mint, supply) });
 
   // Two corrections that keep the memo from printing nonsense: a provider's
   // total_supply may arrive in base units, and a sum of pool reserves counts the
@@ -49,15 +51,15 @@ export async function investigate(cfg, mint, options = {}) {
     }
   }
 
-  const pools = evidence.find((item) => item.tool === "dd_pools" && !item.missing);
+  const poolEvidence = evidence.find((item) => item.tool === "dd_pools" && !item.missing);
   const tokenLevel = token && !token.missing ? token.value.totalReserveUsd : null;
-  const liquidityUsd = tokenLevel ?? (pools ? pools.value.liquidityUsd : null);
+  const liquidityUsd = tokenLevel ?? (poolEvidence ? poolEvidence.value.liquidityUsd : null);
   const liquidityBasis = tokenLevel !== null && tokenLevel !== undefined
     ? "token-level reserve across all pools"
-    : pools ? "sum of pool reserves, which counts the paired asset too" : "unknown";
+    : poolEvidence ? "sum of pool reserves, which counts the paired asset too" : "unknown";
 
   const coingeckoId = token.missing ? "" : token.value.mint === mint ? id : "";
-  await run({ tool: "dd_comps", ask: PLAN[4].ask, run: () => ddComps(cfg, coingeckoId) });
+  await run({ tool: "dd_comps", ask: PLAN[5].ask, run: () => ddComps(cfg, coingeckoId) });
 
   return {
     mint,
@@ -121,6 +123,31 @@ export function verdictOf(bundle) {
     }
   }
 
+  // Flow and exit cost are reported but not scored: they describe the tape we
+  // happened to read, which is a sample. They still change the reasons, because
+  // a token whose exit costs a tenth of the position is not tradable at size.
+  const flow = get("dd_flow");
+  let flowNote = null;
+  if (flow) {
+    const exit10k = flow.value.exit ? flow.value.exit.usd10000 : null;
+    if (exit10k && exit10k.total > 0.05) {
+      reasons.push(`a $10,000 exit costs about ${(exit10k.total * 100).toFixed(1)}% of the position in the deepest pool`);
+    }
+    if (flow.value.grossUsd > 0 && flow.value.netUsd < -0.3 * flow.value.grossUsd) {
+      reasons.push(`sellers took ${Math.round((-flow.value.netUsd / flow.value.grossUsd) * 100)}% of the tape's volume in the ${Math.round(flow.value.windowMinutes)} minutes it covers`);
+    }
+    if (flow.value.topWalletShare !== null && flow.value.topWalletShare > 0.5 && flow.value.wallets > 2) {
+      reasons.push(`one wallet is ${Math.round(flow.value.topWalletShare * 100)}% of the volume on that tape`);
+    }
+    flowNote = {
+      windowMinutes: flow.value.windowMinutes,
+      trades: flow.value.trades,
+      netUsd: flow.value.netUsd,
+      topWalletShare: flow.value.topWalletShare,
+      exit10k: exit10k ? exit10k.total : null,
+    };
+  }
+
   const level = points >= 2 ? "low" : points >= 0 ? "medium" : "high";
   const unmeasured = bundle.missing.map((item) => item.tool);
   const summary = used === 0
@@ -128,5 +155,5 @@ export function verdictOf(bundle) {
     : `${level} risk on the ${used} signal${used === 1 ? "" : "s"} measured` +
       (unmeasured.length ? `, ${unmeasured.length} not measured` : "");
 
-  return { level, points, used, summary, reasons, unmeasured };
+  return { level, points, used, summary, reasons, unmeasured, flow: flowNote };
 }

@@ -12,11 +12,22 @@ backed by a recorded tool result is not printed: the agent writes
 
 - CLI: `node src/cli.js <mint>` prints the memo; `--json` prints the evidence bundle.
 - MCP server: `node src/cli.js --mcp` speaks Model Context Protocol over stdio,
-  so another agent can call the same tools (`dd_token`, `dd_pools`, `dd_holders`,
-  `dd_authorities`, `dd_comps`).
+  so another agent can call the same tools (`dd_token`, `dd_pools`, `dd_flow`,
+  `dd_holders`, `dd_authorities`, `dd_comps`).
 - Deterministic by default. `--llm` optionally asks a model to write the prose
   from the evidence bundle, and the result is filtered back through the same
   citation guard, so the model cannot introduce a number that was not measured.
+
+## The investigation
+
+| step | tool | the question it answers |
+| --- | --- | --- |
+| 1 | `dd_token` | what the market says this mint is |
+| 2 | `dd_pools` | whether there is liquidity to get out of |
+| 3 | `dd_flow` | whether money is arriving or leaving, and what an exit costs |
+| 4 | `dd_authorities` | whether supply can still be changed |
+| 5 | `dd_holders` | who holds the float |
+| 6 | `dd_comps` | what same-category peers are worth (needs a Coingecko key) |
 
 ## How the Coingecko API is used
 
@@ -25,6 +36,14 @@ backed by a recorded tool result is not printed: the agent writes
 | `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{mint}` | name, symbol, price, supply, market cap |
 | `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{mint}/pools` | pools, reserves, 24h volume and trade counts |
 | `GET https://pro-api.coingecko.com/api/v3/coins/{id}` | category, market cap and 7d move for comparables |
+| `GET https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool}/trades` | the tape of the deepest pool: buy and sell dollars, wallets, round trips, the window it covers |
+
+The exit-cost figures come from that tape plus the pool reserve: slippage is
+`size / (deepest pool + size)` on a constant-product pool, with the pool fee
+added on top. The formula is printed in the memo, so a reader can disagree with
+it instead of having to trust it. The public host allows roughly 30 calls a
+minute, so `src/http.js` spaces calls 1.2 s apart; running the tool twice in a
+row still returns numbers instead of rate-limit noise.
 
 Without a key the agent reads the public GeckoTerminal dataset
 (`https://api.geckoterminal.com/api/v2`) for the same token and pool fields, and
@@ -60,29 +79,35 @@ Node 22.18 or later. No dependencies: `fetch` is in the standard library.
 
 ## What a memo looks like
 
-This is a real run (2026-12-02, `demo/memos/wif.md`), trimmed to the top:
+This is a real run (2026-12-03, `demo/memos/wif.md`), trimmed:
 
 ```
 # dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-02T11:17:54.585Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T03:33:17.480Z
 
 Verdict: **low risk on the 2 signals measured, 2 not measured**.
+- one wallet is 56% of the volume on that tape
 
 ## What the market says
 - price $0.14 [1], 24h move no data [1]
-- market cap $136.34m [1], supply 998,836,273 [1]
+- market cap $137.42m [1], supply 998,836,267 [1]
+  supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $2.71m across 20 pools [2]
+- liquidity $2.69m across 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool $WIF / SOL holds $3.98m [2]
-- 24h volume $265.4k, buys 4588 against sells 4656 [2]
-- oldest pool opened 1107.6 days ago [2]
+- deepest pool $WIF / SOL holds $3.95m [2]
+- 24h volume $273.1k, buys 4662 against sells 5082 [2]
+- oldest pool opened 1108.3 days ago [2]
 
-## Can supply be changed
-- mint authority none [3]
-- freeze authority none [3]
+## Who is trading and what an exit costs
+- deep pool tape $WIF / SOL: 300 trades over 402 minutes [3]
+- bought $30.4k, sold $20.5k, net $10.0k ($1.5k per hour) [3]
+- 27 wallets on the tape, largest one 55.9%, round trips 18.5% [3]
+- $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
+- $10,000 exit costs 0.6% (0.3% slippage plus 0.3% fee) [3]
+- $100,000 exit costs 2.8% (2.5% slippage plus 0.3% fee) [3]
 
 ## Who holds it
 - no data: Solana RPC error: Too many requests for a specific RPC call
@@ -93,14 +118,16 @@ Verdict: **low risk on the 2 signals measured, 2 not measured**.
 
 Sources
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQ…
-     read at 2026-12-02T11:17:55.331Z
+     read at 2026-12-03T03:33:18.271Z
 ```
 
-Two parts of that output carry the argument. The supply figure arrived in base
+Three parts of that output carry the argument. The supply figure arrived in base
 units and was divided by `10^decimals`; the memo says which conversion it
 applied. The holder line reads `no data` with the RPC's own words instead of a
-zero, and the verdict counts the signal as unmeasured
-(`2 signals measured, 2 not measured`).
+zero, and the verdict counts the signal as unmeasured (`2 signals measured, 2 not
+measured`). And the flow numbers ship with the window they cover: 300 trades over
+402 minutes is a sample of one pool, not the market, so the memo prints the
+window next to the number instead of presenting it as a daily total.
 
 ## Why the citations are the point
 

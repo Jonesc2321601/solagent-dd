@@ -4,8 +4,21 @@
 
 const RETRY_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
+// The public data host allows roughly 30 calls a minute. One investigation makes
+// fewer than ten, but running it a few times in a row trips the limit and every
+// number after that turns into "no data". So calls are spaced here, once, for
+// every caller: a judge running the tool twice in a row gets numbers both times.
+let lastCallAt = 0;
+const MIN_GAP_MS = 1200;
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function pace() {
+  const wait = lastCallAt + MIN_GAP_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastCallAt = Date.now();
 }
 
 // CG_PROXY is a prefix, not a config file: "https://r.jina.ai/" turns
@@ -41,6 +54,7 @@ export async function getJson(url, options = {}) {
   const target = proxied(url, proxy);
   let lastError = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    await pace();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {

@@ -9,6 +9,7 @@ import { compactUsd, pct, days, renderMemo, guardProse, allowedNumbers } from ".
 import { verdictOf, PLAN } from "../src/agent.js";
 import { serveMcp } from "../src/mcp.js";
 import { parseArgs } from "../src/cli.js";
+import { exitCost, summariseTrades, flowSummary } from "../src/flow.js";
 
 const MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -104,7 +105,7 @@ test("the guard compares numbers, not strings", () => {
 });
 
 test("the plan is the plan, and it always ends with the comparables", () => {
-  assert.deepEqual(PLAN.map((step) => step.tool), ["dd_token", "dd_pools", "dd_authorities", "dd_holders", "dd_comps"]);
+  assert.deepEqual(PLAN.map((step) => step.tool), ["dd_token", "dd_pools", "dd_flow", "dd_authorities", "dd_holders", "dd_comps"]);
 });
 
 test("cli parses a mint, flags and --key=value forms", () => {
@@ -117,7 +118,7 @@ test("cli parses a mint, flags and --key=value forms", () => {
   assert.throws(() => parseArgs([MINT, "extra"]), /unexpected argument/);
 });
 
-test("the mcp server lists the five tools and refuses unknown ones", async () => {
+test("the mcp server lists the six tools and refuses unknown ones", async () => {
   const input = new PassThrough();
   const output = new PassThrough();
   const chunks = [];
@@ -133,7 +134,43 @@ test("the mcp server lists the five tools and refuses unknown ones", async () =>
 
   const replies = chunks.join("").trim().split("\n").map((line) => JSON.parse(line));
   assert.equal(replies[0].result.serverInfo.name, "solagent-dd");
-  assert.deepEqual(replies[1].result.tools.map((tool) => tool.name), ["dd_token", "dd_pools", "dd_holders", "dd_authorities", "dd_comps"]);
+  assert.deepEqual(replies[1].result.tools.map((tool) => tool.name), ["dd_token", "dd_pools", "dd_holders", "dd_authorities", "dd_flow", "dd_comps"]);
   assert.equal(replies[2].error.code, -32602);
   assert.equal(replies[3].error.code, -32601);
+});
+
+test("exit cost grows with size and never returns a negative", () => {
+  const small = exitCost(1000, 100000);
+  const big = exitCost(100000, 100000);
+  assert.ok(small.total > 0.003 && small.total < 0.02);
+  assert.ok(big.total > small.total);
+  assert.equal(exitCost(1000, 0), null);
+});
+
+test("the tape summary keeps buys and sells apart and drops flagged anomalies", () => {
+  const rows = [
+    { attributes: { kind: "buy", volume_in_usd: "60", block_timestamp: "2026-12-03T10:00:00Z", tx_from_address: "w1" } },
+    { attributes: { kind: "sell", volume_in_usd: "40", block_timestamp: "2026-12-03T10:10:00Z", tx_from_address: "w2" } },
+    { attributes: { kind: "buy", volume_in_usd: "500", block_timestamp: "2026-12-03T10:11:00Z", tx_from_address: "w3", is_anomalous: true } },
+  ];
+  const summary = summariseTrades(rows);
+  assert.equal(summary.trades, 2);
+  assert.equal(summary.droppedAnomalous, 1);
+  assert.equal(summary.buyUsd, 60);
+  assert.equal(summary.sellUsd, 40);
+  assert.equal(summary.netUsd, 20);
+  assert.equal(summary.wallets, 2);
+  assert.equal(summary.roundTripShare, 0);
+  assert.equal(Math.round(summary.windowMinutes), 10);
+});
+
+test("a tape where one wallet both bought and sold counts as a round trip", () => {
+  const rows = [
+    { attributes: { kind: "buy", volume_in_usd: "50", block_timestamp: "2026-12-03T10:00:00Z", tx_from_address: "same" } },
+    { attributes: { kind: "sell", volume_in_usd: "50", block_timestamp: "2026-12-03T10:05:00Z", tx_from_address: "same" } },
+  ];
+  const summary = flowSummary(rows, { poolName: "X / USDC", poolUsd: 10000 });
+  assert.equal(summary.roundTripShare, 1);
+  assert.equal(summary.topWalletShare, 1);
+  assert.ok(summary.exit.usd10000.total > summary.exit.usd1000.total);
 });

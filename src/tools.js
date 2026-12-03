@@ -4,6 +4,7 @@
 // print "no data" and keep the rest of the investigation.
 
 import { getJson, rpcCall } from "./http.js";
+import { flowSummary, fetchTrades } from "./flow.js";
 
 const ONCHAIN = "https://pro-api.coingecko.com/api/v3/onchain";
 const GECKO = "https://api.geckoterminal.com/api/v2";
@@ -30,6 +31,7 @@ function poolRows(pools) {
     const created = attr.pool_created_at ? Date.parse(attr.pool_created_at) : NaN;
     return {
       name: attr.name || "",
+      address: attr.address || "",
       reserve: usd(Number(attr.reserve_in_usd)),
       volume24h: usd(Number((attr.volume_usd || {}).h24)),
       buys24h: Number(((attr.transactions || {}).h24 || {}).buys) || 0,
@@ -101,6 +103,7 @@ export async function ddPools(cfg, mint) {
           liquidityUsd: total,
           deepestPoolUsd: rows[0].reserve,
           deepestPool: rows[0].name,
+          deepestPoolAddress: rows[0].address,
           volume24h: rows.reduce((sum, row) => sum + (row.volume24h || 0), 0),
           buys24h: buys,
           sells24h: sells,
@@ -200,6 +203,31 @@ export async function ddComps(cfg, id) {
   }
 }
 
+export async function ddFlow(cfg, mint, pools) {
+  if (!pools || pools.missing) return missing("dd_flow", "no pool was found to read a tape from", GECKO);
+  if (!pools.value.deepestPoolAddress) {
+    return missing("dd_flow", "the pool list carried no pool address", GECKO);
+  }
+  const url = `${GECKO}/networks/solana/pools/${pools.value.deepestPoolAddress}/trades`;
+  try {
+    const rows = await fetchTrades(cfg, pools.value.deepestPoolAddress);
+    const value = flowSummary(rows, {
+      poolName: pools.value.deepestPool,
+      poolUsd: pools.value.deepestPoolUsd,
+    });
+    if (!value) return missing("dd_flow", "the tape carried no usable trades", url);
+    return {
+      tool: "dd_flow",
+      endpoint: url,
+      label: "geckoterminal trades of the deepest pool",
+      value: { ...value, mint },
+      at: new Date().toISOString(),
+    };
+  } catch (err) {
+    return missing("dd_flow", err.message, url);
+  }
+}
+
 export const TOOL_SPECS = [
   {
     name: "dd_token",
@@ -224,6 +252,15 @@ export const TOOL_SPECS = [
     description: "Mint and freeze authority, decimals and supply for a Solana mint, plus the epoch the node answered at.",
     inputSchema: { type: "object", properties: { mint: { type: "string" } }, required: ["mint"] },
     run: (cfg, { mint }) => ddAuthorities(cfg, mint),
+  },
+  {
+    name: "dd_flow",
+    description: "Trade tape of the deepest pool: buy and sell dollars, net flow per hour, wallet count, round-trip share, and what $1k, $10k and $100k would cost to exit.",
+    inputSchema: { type: "object", properties: { mint: { type: "string" } }, required: ["mint"] },
+    run: async (cfg, { mint }) => {
+      const pools = await ddPools(cfg, mint);
+      return ddFlow(cfg, mint, pools);
+    },
   },
   {
     name: "dd_comps",

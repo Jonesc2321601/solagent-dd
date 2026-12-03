@@ -48,6 +48,7 @@ export function renderMemo(bundle, verdict) {
   const authorities = by("dd_authorities");
   const holders = by("dd_holders");
   const comps = by("dd_comps");
+  const flow = by("dd_flow");
 
   const name = token ? `${token.value.name || token.value.symbol} (${token.value.symbol})` : bundle.mint;
   const lines = [];
@@ -87,6 +88,28 @@ export function renderMemo(bundle, verdict) {
     lines.push(`- oldest pool opened ${days(pools.value.oldestPoolHours)} ago [${pools.n}]`);
   } else {
     lines.push("- no data: no pool endpoint answered, so exit liquidity is unknown");
+  }
+  lines.push("");
+
+  lines.push("## Who is trading and what an exit costs");
+  if (flow) {
+    const f = flow.value;
+    lines.push(`- deep pool tape ${f.pool || "unnamed"}: ${number(f.trades, 0)} trades over ${number(f.windowMinutes, 0)} minutes [${flow.n}]`);
+    lines.push(`- bought ${compactUsd(f.buyUsd)}, sold ${compactUsd(f.sellUsd)}, net ${compactUsd(f.netUsd)}${f.netPerHourUsd === null ? "" : ` (${compactUsd(f.netPerHourUsd)} per hour)`} [${flow.n}]`);
+    lines.push(`- ${number(f.wallets, 0)} wallets on the tape, largest one ${pct(f.topWalletShare)}, round trips ${pct(f.roundTripShare)} [${flow.n}]`);
+    if (f.exit) {
+      const row = (label, cost) => (cost
+        ? `${label} exit costs ${pct(cost.total)} (${pct(cost.impact)} slippage plus ${pct(cost.fee)} fee) [${flow.n}]`
+        : `${label} exit cost no data [${flow.n}]`);
+      lines.push(`- ${row("$1,000", f.exit.usd1000)}`);
+      lines.push(`- ${row("$10,000", f.exit.usd10000)}`);
+      lines.push(`- ${row("$100,000", f.exit.usd100000)}`);
+      lines.push("  slippage is size / (deepest pool + size) on a constant-product pool, plus the pool fee");
+    }
+    if (f.droppedAnomalous) lines.push(`- ${number(f.droppedAnomalous, 0)} trades dropped as flagged anomalies [${flow.n}]`);
+  } else {
+    const reason = bundle.missing.find((item) => item.tool === "dd_flow");
+    lines.push(`- no data: ${reason ? reason.reason : "no trade tape was read"}`);
   }
   lines.push("");
 
