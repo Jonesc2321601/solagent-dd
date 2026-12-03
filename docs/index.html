@@ -75,48 +75,50 @@
       <h2>USDC — a token with live mint and freeze authority</h2>
       <pre># USD Coin (USDC) — due diligence
 
-mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-02T11:17:52.904Z
+mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-03T03:33:29.395Z
 
-Verdict: **high risk on the 2 signals measured, 2 not measured**.
+Verdict: **high risk on the 1 signal measured, 4 not measured**.
 - the mint authority is still live, so supply can be increased
 - the freeze authority is still live, so balances can be frozen
 
 ## What the market says
 - price $1.00 [1], 24h move no data [1]
-- market cap $68.70b [1], supply 8,367,327,147 [1]
+- market cap $68.71b [1], supply 8,120,269,613 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $313.88m across 20 pools [2]
-  measured as token-level reserve across all pools
-- deepest pool GRAM / USDC holds $9.94b [2]
-  the provider&#x27;s pool reserve is larger than its own token reserve, so the two disagree; treat both figures as indicative and read the pool yourself before sizing a trade
-- 24h volume $83.07m, buys 42138 against sells 39774 [2]
-- oldest pool opened 215.5 days ago [2]
+- no data: no pool endpoint answered, so exit liquidity is unknown
+
+## Who is trading and what an exit costs
+- no data: no pool was found to read a tape from
 
 ## Can supply be changed
-- mint authority `BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG` [3]
-- freeze authority `7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar` [3]
-- node answered at epoch 1103, slot 476,548,776 [3]
+- mint authority `BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG` [4]
+- freeze authority `7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar` [4]
+- node answered at epoch 1103, slot 476,821,576 [4]
 
 ## Who holds it
 - no data: Solana RPC error: Too many requests for a specific RPC call
 
 ## Not measured
+- dd_pools: HTTP 429 from https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
+- dd_flow: no pool was found to read a tape from
 - dd_holders: Solana RPC error: Too many requests for a specific RPC call
 - dd_comps: comparables need a Coingecko key
 
 Sources
 
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-     read at 2026-12-02T11:17:53.596Z
-[2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
-     read at 2026-12-02T11:17:54.032Z
-[3] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
-     read at 2026-12-02T11:17:54.450Z
-[4] dd_holders — https://api.mainnet-beta.solana.com
+     read at 2026-12-03T03:33:31.948Z
+[2] dd_pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
+     no data: HTTP 429 from https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
+[3] dd_flow — https://api.geckoterminal.com/api/v2
+     no data: no pool was found to read a tape from
+[4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
+     read at 2026-12-03T03:33:44.789Z
+[5] dd_holders — https://api.mainnet-beta.solana.com
      no data: Solana RPC error: Too many requests for a specific RPC call
-[5] dd_comps — https://api.coingecko.com/api/v3/coins
+[6] dd_comps — https://api.coingecko.com/api/v3/coins
      no data: comparables need a Coingecko key
 
 Every figure above is followed by the source it came from. Where a tool could not
@@ -127,26 +129,36 @@ answer, the memo says no data instead of guessing.</pre>
       <h2>dogwifhat — the same tools, opposite answer on supply control</h2>
       <pre># dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-02T11:17:54.585Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T03:33:17.480Z
 
 Verdict: **low risk on the 2 signals measured, 2 not measured**.
+- one wallet is 56% of the volume on that tape
 
 ## What the market says
 - price $0.14 [1], 24h move no data [1]
-- market cap $136.34m [1], supply 998,836,273 [1]
+- market cap $137.42m [1], supply 998,836,267 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $2.71m across 20 pools [2]
+- liquidity $2.69m across 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool $WIF / SOL holds $3.98m [2]
-- 24h volume $265.4k, buys 4588 against sells 4656 [2]
-- oldest pool opened 1107.6 days ago [2]
+- deepest pool $WIF / SOL holds $3.95m [2]
+- 24h volume $273.1k, buys 4662 against sells 5082 [2]
+- oldest pool opened 1108.3 days ago [2]
+
+## Who is trading and what an exit costs
+- deep pool tape $WIF / SOL: 300 trades over 402 minutes [3]
+- bought $30.4k, sold $20.5k, net $10.0k ($1.5k per hour) [3]
+- 27 wallets on the tape, largest one 55.9%, round trips 18.5% [3]
+- $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
+- $10,000 exit costs 0.6% (0.3% slippage plus 0.3% fee) [3]
+- $100,000 exit costs 2.8% (2.5% slippage plus 0.3% fee) [3]
+  slippage is size / (deepest pool + size) on a constant-product pool, plus the pool fee
 
 ## Can supply be changed
-- mint authority none [3]
-- freeze authority none [3]
-- node answered at epoch 1103, slot 476,548,786 [3]
+- mint authority none [4]
+- freeze authority none [4]
+- node answered at epoch 1103, slot 476,821,495 [4]
 
 ## Who holds it
 - no data: Solana RPC error: Too many requests for a specific RPC call
@@ -158,14 +170,16 @@ Verdict: **low risk on the 2 signals measured, 2 not measured**.
 Sources
 
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm
-     read at 2026-12-02T11:17:55.331Z
+     read at 2026-12-03T03:33:21.168Z
 [2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/pools?page=1
-     read at 2026-12-02T11:17:55.945Z
-[3] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
-     read at 2026-12-02T11:17:56.356Z
-[4] dd_holders — https://api.mainnet-beta.solana.com
+     read at 2026-12-03T03:33:22.741Z
+[3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx/trades
+     read at 2026-12-03T03:33:25.176Z
+[4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
+     read at 2026-12-03T03:33:27.116Z
+[5] dd_holders — https://api.mainnet-beta.solana.com
      no data: Solana RPC error: Too many requests for a specific RPC call
-[5] dd_comps — https://api.coingecko.com/api/v3/coins
+[6] dd_comps — https://api.coingecko.com/api/v3/coins
      no data: comparables need a Coingecko key
 
 Every figure above is followed by the source it came from. Where a tool could not
@@ -178,7 +192,7 @@ answer, the memo says no data instead of guessing.</pre>
     Six frames: the problem, the five tools, a real run, the guard, and the same
     tools giving two different answers.
   </p>
-  <video controls preload="metadata" playsinline poster="" style="width:100%;border:1px solid #232c38;border-radius:12px;background:#111820" src="demo.mp4"></video>
+  <video controls preload="metadata" playsinline poster="screenshot.png" style="width:100%;border:1px solid #232c38;border-radius:12px;background:#111820" src="demo.mp4"></video>
 
   <div class="rule"></div>
   <h2 style="font-size:20px;margin:0 0 12px">Run the same thing</h2>

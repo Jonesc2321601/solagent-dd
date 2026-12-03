@@ -18,6 +18,26 @@ backed by a recorded tool result is not printed: the agent writes
   from the evidence bundle, and the result is filtered back through the same
   citation guard, so the model cannot introduce a number that was not measured.
 
+## What changed in week 1
+
+- `dd_flow` is new. It reads the trade tape of the deepest pool and prints the
+  window it covers, then what leaving actually costs: `size / (deepest pool + size)`
+  on a constant-product pool, plus the fee, at $1k, $10k and $100k.
+- The tape section counts round trips and names the largest wallet's share of
+  volume, because one wallet trading with itself turns volume into noise.
+- Anomalous trades are dropped and the count is printed, so a clean tape cannot
+  be mistaken for a quiet market.
+- `examples/mcp-call.mjs` starts the server, lists the tools, and calls two of
+  them, so "it works as an MCP tool" is a command rather than a claim.
+- The test suite covers the flow maths offline: 12 assertions, no network.
+
+Still not measured: holder concentration on a public RPC (rate-limited, the memo
+says `no data` with the node's own words) and comparables, which need a Coingecko
+key. Both are printed as missing and kept out of the score.
+
+Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
+`docs/index.html`.
+
 ## The investigation
 
 | step | tool | the question it answers |
