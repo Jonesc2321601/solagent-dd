@@ -5,6 +5,7 @@
 
 import { getJson, rpcCall } from "./http.js";
 import { flowSummary, fetchTrades } from "./flow.js";
+import { readDistribution, distributionUrl } from "./holders.js";
 
 const ONCHAIN = "https://pro-api.coingecko.com/api/v3/onchain";
 const GECKO = "https://api.geckoterminal.com/api/v2";
@@ -148,7 +149,9 @@ export async function ddAuthorities(cfg, mint) {
 
 export async function ddHolders(cfg, mint, supply) {
   const nodes = [cfg.holderRpc, cfg.rpc].filter(Boolean);
+  let largest = null;
   let lastReason = "no node configured";
+
   for (const node of nodes) {
     try {
       const body = await rpcCall(node, "getTokenLargestAccounts", [mint], { timeoutMs: cfg.timeoutMs });
@@ -159,23 +162,51 @@ export async function ddHolders(cfg, mint, supply) {
       }
       const amounts = rows.map((row) => Number(row.amount) / Math.pow(10, row.decimals ?? 0));
       const total = amounts.reduce((sum, value) => sum + value, 0);
-      const share = supply && supply > 0 ? total / supply : null;
-      return {
-        tool: "dd_holders",
-        endpoint: node,
-        label: "solana rpc getTokenLargestAccounts",
-        value: {
-          accounts: rows.length,
-          top10Share: share === null ? null : Math.min(1, share),
-          largest: amounts[0] || null,
-        },
-        at: new Date().toISOString(),
+      largest = {
+        node,
+        accounts: rows.length,
+        largestAmount: amounts[0] || null,
+        share: supply && supply > 0 ? Math.min(1, total / supply) : null,
       };
+      break;
     } catch (err) {
       lastReason = err.message;
     }
   }
-  return missing("dd_holders", lastReason, nodes[0] || cfg.rpc);
+
+  let distribution = null;
+  let endpoint = distributionUrl(mint);
+  try {
+    const read = await readDistribution(cfg, mint);
+    distribution = read.value;
+    endpoint = read.url;
+  } catch (err) {
+    if (lastReason === "no node configured") lastReason = err.message;
+  }
+
+  if (!distribution && !largest) return missing("dd_holders", lastReason, endpoint);
+
+  return {
+    tool: "dd_holders",
+    endpoint,
+    label: distribution ? "geckoterminal token info, holder buckets" : "solana rpc getTokenLargestAccounts",
+    value: {
+      holders: distribution ? distribution.holders : null,
+      top10Share: distribution ? distribution.top10Share : largest ? largest.share : null,
+      top40Share: distribution ? distribution.top40Share : null,
+      nextTenShare: distribution ? distribution.nextTenShare : null,
+      nextTwentyShare: distribution ? distribution.nextTwentyShare : null,
+      restShare: distribution ? distribution.restShare : null,
+      lastUpdated: distribution ? distribution.lastUpdated : null,
+      developerShare: distribution ? distribution.developerShare : null,
+      honeypot: distribution ? distribution.honeypot : null,
+      gtScore: distribution ? distribution.gtScore : null,
+      accounts: largest ? largest.accounts : null,
+      largest: largest ? largest.largestAmount : null,
+      rpcShare: largest && largest.share !== null ? largest.share : null,
+    },
+    at: new Date().toISOString(),
+  };
 }
 
 export async function ddComps(cfg, id) {
@@ -243,7 +274,7 @@ export const TOOL_SPECS = [
   },
   {
     name: "dd_holders",
-    description: "Top holder accounts and their share of supply, read from Solana RPC getTokenLargestAccounts.",
+    description: "Holder concentration: how many wallets hold the token, the share held by the top 10, 11-20 and 21-40, the deployer's share, and the timestamp the buckets were computed at.",
     inputSchema: { type: "object", properties: { mint: { type: "string" }, supply: { type: "number" } }, required: ["mint"] },
     run: (cfg, { mint, supply }) => ddHolders(cfg, mint, supply),
   },

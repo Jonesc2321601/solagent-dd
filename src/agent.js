@@ -113,13 +113,25 @@ export function verdictOf(bundle) {
 
   if (holders && holders.value.top10Share !== null) {
     used += 1;
-    if (holders.value.top10Share > 0.6) {
+    const value = holders.value;
+    if (value.top10Share > 0.6) {
       points -= 2;
-      reasons.push(`the top 10 accounts hold ${Math.round(holders.value.top10Share * 100)}% of supply`);
-    } else if (holders.value.top10Share > 0.3) {
-      reasons.push(`the top 10 accounts hold ${Math.round(holders.value.top10Share * 100)}% of supply`);
+      reasons.push(`the top 10 wallets hold ${Math.round(value.top10Share * 100)}% of supply`);
+    } else if (value.top10Share > 0.3) {
+      reasons.push(`the top 10 wallets hold ${Math.round(value.top10Share * 100)}% of supply`);
     } else {
       points += 1;
+    }
+    if (value.top40Share !== null && value.top40Share > 0.85) {
+      reasons.push(`the top 40 wallets hold ${Math.round(value.top40Share * 100)}% between them`);
+    }
+    if (value.developerShare !== null && value.developerShare > 0.05) {
+      points -= 1;
+      reasons.push(`the deployer still holds ${Math.round(value.developerShare * 100)}% of supply`);
+    }
+    if (value.holders !== null && value.holders < 500) {
+      points -= 1;
+      reasons.push(`only ${value.holders} wallets hold this token`);
     }
   }
 

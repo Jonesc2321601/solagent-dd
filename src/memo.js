@@ -125,8 +125,26 @@ export function renderMemo(bundle, verdict) {
 
   lines.push("## Who holds it");
   if (holders && holders.value.top10Share !== null) {
-    lines.push(`- top ${holders.value.accounts} accounts hold ${pct(holders.value.top10Share)} of supply [${holders.n}]`);
-    lines.push(`- largest single account ${number(holders.value.largest, 2)} tokens [${holders.n}]`);
+    const value = holders.value;
+    if (value.holders !== null) {
+      lines.push(`- ${number(value.holders, 0)} wallets hold this token [${holders.n}]`);
+    }
+    lines.push(
+      `- the top 10 hold ${pct(value.top10Share)}, the next 10 hold ${pct(value.nextTenShare)}, ` +
+        `10 to 40 hold ${pct(value.top40Share)} together [${holders.n}]`,
+    );
+    if (value.restShare !== null) {
+      lines.push(`- everyone outside the top 40 holds the remaining ${pct(value.restShare)} [${holders.n}]`);
+    }
+    if (value.developerShare !== null) {
+      lines.push(`- the deployer holds ${pct(value.developerShare)} of supply [${holders.n}]`);
+    }
+    if (value.lastUpdated) {
+      lines.push(`- the buckets were computed at ${value.lastUpdated} [${holders.n}]`);
+    }
+    if (value.accounts !== null) {
+      lines.push(`- the node also returned the ${value.accounts} largest accounts, ${pct(value.rpcShare)} of supply [${holders.n}]`);
+    }
   } else {
     const reason = bundle.missing.find((item) => item.tool === "dd_holders");
     lines.push(`- no data: ${reason ? reason.reason : "holder balances were not read"}`);

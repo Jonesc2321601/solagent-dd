@@ -10,6 +10,7 @@ import { verdictOf, PLAN } from "../src/agent.js";
 import { serveMcp } from "../src/mcp.js";
 import { parseArgs } from "../src/cli.js";
 import { exitCost, summariseTrades, flowSummary } from "../src/flow.js";
+import { parseDistribution } from "../src/holders.js";
 
 const MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -173,4 +174,33 @@ test("a tape where one wallet both bought and sold counts as a round trip", () =
   assert.equal(summary.roundTripShare, 1);
   assert.equal(summary.topWalletShare, 1);
   assert.ok(summary.exit.usd10000.total > summary.exit.usd1000.total);
+});
+
+test("holder buckets come through as shares of supply, not percentages", () => {
+  const distribution = parseDistribution({
+    holders: {
+      count: 264846,
+      distribution_percentage: { top_10: "45.2906", "11_20": "10.8361", "21_40": "13.6312", rest: "30.2421" },
+      last_updated: "2026-12-03T08:09:49Z",
+    },
+    mint_authority: "no",
+    freeze_authority: "no",
+    developer_holding_percentage: 0,
+    is_honeypot: "unknown",
+    gt_score: 84,
+  });
+  assert.equal(distribution.holders, 264846);
+  assert.ok(Math.abs(distribution.top10Share - 0.452906) < 1e-9);
+  assert.ok(Math.abs(distribution.top40Share - 0.697579) < 1e-6);
+  assert.equal(distribution.lastUpdated, "2026-12-03T08:09:49Z");
+  assert.equal(distribution.mintAuthority, false);
+  assert.equal(distribution.honeypot, "unknown");
+});
+
+test("token info without holder buckets is not turned into a zero", () => {
+  assert.equal(parseDistribution({ holders: null }), null);
+  assert.equal(parseDistribution({}), null);
+  assert.equal(parseDistribution(null), null);
+  const thin = parseDistribution({ holders: { count: 12, distribution_percentage: {} } });
+  assert.equal(thin, null);
 });

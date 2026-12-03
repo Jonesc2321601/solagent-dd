@@ -29,11 +29,12 @@ backed by a recorded tool result is not printed: the agent writes
   be mistaken for a quiet market.
 - `examples/mcp-call.mjs` starts the server, lists the tools, and calls two of
   them, so "it works as an MCP tool" is a command rather than a claim.
-- The test suite covers the flow maths offline: 12 assertions, no network.
+- The test suite covers the flow maths offline: 14 assertions, no network.
 
-Still not measured: holder concentration on a public RPC (rate-limited, the memo
-says `no data` with the node's own words) and comparables, which need a Coingecko
-key. Both are printed as missing and kept out of the score.
+Still not measured: comparables, which need a Coingecko key. They are printed as
+missing and kept out of the score. Holder concentration is measured: the public
+Solana nodes refuse `getTokenLargestAccounts`, so the bucket shares come from the
+GeckoTerminal token index, which stamps the time it computed them at.
 
 Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
 `docs/index.html`.
@@ -57,6 +58,7 @@ Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
 | `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{mint}/pools` | pools, reserves, 24h volume and trade counts |
 | `GET https://pro-api.coingecko.com/api/v3/coins/{id}` | category, market cap and 7d move for comparables |
 | `GET https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool}/trades` | the tape of the deepest pool: buy and sell dollars, wallets, round trips, the window it covers |
+| `GET https://api.geckoterminal.com/api/v2/networks/solana/tokens/{mint}/info` | how many wallets hold the token, the share held by the top 10, 11–20 and 21–40, the deployer's holding, and the time the buckets were computed at |
 
 The exit-cost figures come from that tape plus the pool reserve: slippage is
 `size / (deepest pool + size)` on a constant-product pool, with the pool fee
@@ -77,13 +79,13 @@ routes the reads through a text proxy that returns the same JSON.
 | call | why |
 | --- | --- |
 | `getAccountInfo` (jsonParsed) | decimals, supply, mint authority, freeze authority |
-| `getTokenLargestAccounts` | top-10 holder share, when the RPC allows it |
+| `getTokenLargestAccounts` | the largest accounts and their share, when the node allows it; the bucket shares in the memo come from the token index above |
 | `getEpochInfo` | records the epoch and slot the node answered at, so a stale node is visible |
 
 `SOLANA_RPC` picks the node; `HOLDER_RPC` may point at a second node that allows
 the larger-accounts call, because the public nodes rate-limit it. When neither
-answers, the holder section reports `no data` and the memo keeps going: a
-missing signal is written down, never guessed.
+answers, the memo still prints the index buckets and says which read was missing:
+a missing signal is written down, never guessed.
 
 ## Run it
 
@@ -129,50 +131,62 @@ This is a real run (2026-12-03, `demo/memos/wif.md`), trimmed:
 ```
 # dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T03:33:17.480Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T08:15:03.783Z
 
-Verdict: **low risk on the 2 signals measured, 2 not measured**.
-- one wallet is 56% of the volume on that tape
+Verdict: **low risk on the 3 signals measured, 1 not measured**.
+- the top 10 wallets hold 45% of supply
+- one wallet is 83% of the volume on that tape
 
 ## What the market says
-- price $0.14 [1], 24h move no data [1]
-- market cap $137.42m [1], supply 998,836,267 [1]
+- price $0.13 [1], 24h move no data [1]
+- market cap $133.11m [1], supply 998,836,267 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $2.69m across 20 pools [2]
+- liquidity $2.60m across 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool $WIF / SOL holds $3.95m [2]
-- 24h volume $273.1k, buys 4662 against sells 5082 [2]
-- oldest pool opened 1108.3 days ago [2]
+- deepest pool $WIF / SOL holds $3.78m [2]
+- 24h volume $297.2k, buys 5533 against sells 5638 [2]
+- oldest pool opened 1108.5 days ago [2]
 
 ## Who is trading and what an exit costs
-- deep pool tape $WIF / SOL: 300 trades over 402 minutes [3]
-- bought $30.4k, sold $20.5k, net $10.0k ($1.5k per hour) [3]
-- 27 wallets on the tape, largest one 55.9%, round trips 18.5% [3]
+- deep pool tape $WIF / SOL: 300 trades over 147 minutes [3]
+- bought $21.1k, sold $12.5k, net $8.5k ($3.5k per hour) [3]
+- 24 wallets on the tape, largest one 83.0%, round trips 12.5% [3]
 - $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
 - $10,000 exit costs 0.6% (0.3% slippage plus 0.3% fee) [3]
-- $100,000 exit costs 2.8% (2.5% slippage plus 0.3% fee) [3]
+- $100,000 exit costs 2.9% (2.6% slippage plus 0.3% fee) [3]
+  slippage is size / (deepest pool + size) on a constant-product pool, plus the pool fee
+
+## Can supply be changed
+- mint authority none [4]
+- freeze authority none [4]
+- node answered at epoch 1103, slot 476,900,268 [4]
 
 ## Who holds it
-- no data: Solana RPC error: Too many requests for a specific RPC call
+- 264,846 wallets hold this token [5]
+- the top 10 hold 45.3%, the next 10 hold 10.8%, 10 to 40 hold 69.8% together [5]
+- everyone outside the top 40 holds the remaining 30.2% [5]
+- the deployer holds 0.0% of supply [5]
+- the buckets were computed at 2026-12-03T08:11:34Z [5]
 
 ## Not measured
-- dd_holders: Solana RPC error: Too many requests for a specific RPC call
 - dd_comps: comparables need a Coingecko key
 
-Sources
-[1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQ…
-     read at 2026-12-03T03:33:18.271Z
+Sources (trimmed to the entry the paragraph below reads)
+[5] geckoterminal token info, holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQ…/info
+     read at 2026-12-03T08:15:26.437Z
 ```
 
-Three parts of that output carry the argument. The supply figure arrived in base
+Four parts of that output carry the argument. The supply figure arrived in base
 units and was divided by `10^decimals`; the memo says which conversion it
-applied. The holder line reads `no data` with the RPC's own words instead of a
-zero, and the verdict counts the signal as unmeasured (`2 signals measured, 2 not
-measured`). And the flow numbers ship with the window they cover: 300 trades over
-402 minutes is a sample of one pool, not the market, so the memo prints the
-window next to the number instead of presenting it as a daily total.
+applied. The holder buckets name their own timestamp, so a reader can tell when
+the concentration was true, and the one signal that no free source answers,
+comparables, is listed under "not measured" instead of being scored as clean. The
+flow numbers ship with the window they cover: 300 trades over 147 minutes is a
+sample of one pool, not the market, so the memo prints the window next to the
+number. And the verdict names the wallet that dominated the tape, because a tape
+one wallet wrote is not evidence of demand.
 
 ## Why the citations are the point
 

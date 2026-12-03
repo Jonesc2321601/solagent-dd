@@ -38,7 +38,7 @@
 <main>
   <h1><code>solagent-dd</code> — token due diligence you can audit</h1>
   <p class="lede">
-    Hand it a Solana mint. It plans a five-step investigation, calls its own tools,
+    Hand it a Solana mint. It plans a six-step investigation, calls its own tools,
     keeps every figure next to the endpoint that produced it, and writes a memo where
     each number carries a citation. What it could not read is printed as
     <code>no data</code> — never as a zero.
@@ -52,8 +52,9 @@
     </div>
     <div class="card">
       <h3>Missing stays missing</h3>
-      <p>When a public RPC rate-limits the holder call, the verdict drops to
-      “2 signals measured, 2 not measured” instead of pretending the token is clean.</p>
+      <p>Public Solana nodes refuse the holder call, so the buckets come from an index
+      that prints when it computed them: the top 10, 11–20 and 21–40 shares, plus the wallet
+      count and the deployer's holding. If that read fails too, the section says so.</p>
     </div>
     <div class="card">
       <h3>The narrator cannot invent</h3>
@@ -75,132 +76,152 @@
       <h2>USDC — a token with live mint and freeze authority</h2>
       <pre># USD Coin (USDC) — due diligence
 
-mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-03T03:33:29.395Z
+mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-03T08:16:31.857Z
 
-Verdict: **high risk on the 1 signal measured, 4 not measured**.
+Verdict: **high risk on the 3 signals measured, 1 not measured**.
 - the mint authority is still live, so supply can be increased
 - the freeze authority is still live, so balances can be frozen
+- the top 10 wallets hold 37% of supply
+- one wallet is 98% of the volume on that tape
 
 ## What the market says
 - price $1.00 [1], 24h move no data [1]
-- market cap $68.71b [1], supply 8,120,269,613 [1]
+- market cap $68.54b [1], supply 8,233,104,270 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- no data: no pool endpoint answered, so exit liquidity is unknown
+- liquidity $302.09m across 20 pools [2]
+  measured as token-level reserve across all pools
+- deepest pool GRAM / USDC holds $9.24b [2]
+  the provider&#x27;s pool reserve is larger than its own token reserve, so the two disagree; treat both figures as indicative and read the pool yourself before sizing a trade
+- 24h volume $94.19m, buys 52589 against sells 45071 [2]
+- oldest pool opened 216.3 days ago [2]
 
 ## Who is trading and what an exit costs
-- no data: no pool was found to read a tape from
+- deep pool tape GRAM / USDC: 11 trades over 554 minutes [3]
+- bought $28.4k, sold $28.4k, net $35.55 ($3.85 per hour) [3]
+- 4 wallets on the tape, largest one 97.8%, round trips 75.0% [3]
+- $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
+- $10,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
+- $100,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
+  slippage is size / (deepest pool + size) on a constant-product pool, plus the pool fee
 
 ## Can supply be changed
 - mint authority `BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG` [4]
 - freeze authority `7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar` [4]
-- node answered at epoch 1103, slot 476,821,576 [4]
+- node answered at epoch 1103, slot 476,900,703 [4]
 
 ## Who holds it
-- no data: Solana RPC error: Too many requests for a specific RPC call
+- 9,631,911 wallets hold this token [5]
+- the top 10 hold 37.5%, the next 10 hold 5.3%, 10 to 40 hold 47.9% together [5]
+- everyone outside the top 40 holds the remaining 52.1% [5]
+- the deployer holds 0.0% of supply [5]
+- the buckets were computed at 2026-12-03T08:05:09Z [5]
 
 ## Not measured
-- dd_pools: HTTP 429 from https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
-- dd_flow: no pool was found to read a tape from
-- dd_holders: Solana RPC error: Too many requests for a specific RPC call
 - dd_comps: comparables need a Coingecko key
 
 Sources
 
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-     read at 2026-12-03T03:33:31.948Z
-[2] dd_pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
-     no data: HTTP 429 from https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
-[3] dd_flow — https://api.geckoterminal.com/api/v2
-     no data: no pool was found to read a tape from
+     read at 2026-12-03T08:16:41.460Z
+[2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
+     read at 2026-12-03T08:16:44.980Z
+[3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/6fYS7zGwvUX8sPj2tjPkhkoMNESCuzMa3xMP6mZ3KsqL/trades
+     read at 2026-12-03T08:16:48.317Z
 [4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
-     read at 2026-12-03T03:33:44.789Z
-[5] dd_holders — https://api.mainnet-beta.solana.com
-     no data: Solana RPC error: Too many requests for a specific RPC call
+     read at 2026-12-03T08:16:53.686Z
+[5] geckoterminal token info, holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/info
+     read at 2026-12-03T08:16:59.289Z
 [6] dd_comps — https://api.coingecko.com/api/v3/coins
      no data: comparables need a Coingecko key
 
 Every figure above is followed by the source it came from. Where a tool could not
-answer, the memo says no data instead of guessing.</pre>
+answer, the memo says no data instead of guessing.
+</pre>
     </section>
 
     <section class="memo">
       <h2>dogwifhat — the same tools, opposite answer on supply control</h2>
       <pre># dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T03:33:17.480Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T08:15:03.783Z
 
-Verdict: **low risk on the 2 signals measured, 2 not measured**.
-- one wallet is 56% of the volume on that tape
+Verdict: **low risk on the 3 signals measured, 1 not measured**.
+- the top 10 wallets hold 45% of supply
+- one wallet is 83% of the volume on that tape
 
 ## What the market says
-- price $0.14 [1], 24h move no data [1]
-- market cap $137.42m [1], supply 998,836,267 [1]
+- price $0.13 [1], 24h move no data [1]
+- market cap $133.11m [1], supply 998,836,267 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $2.69m across 20 pools [2]
+- liquidity $2.60m across 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool $WIF / SOL holds $3.95m [2]
-- 24h volume $273.1k, buys 4662 against sells 5082 [2]
-- oldest pool opened 1108.3 days ago [2]
+- deepest pool $WIF / SOL holds $3.78m [2]
+- 24h volume $297.2k, buys 5533 against sells 5638 [2]
+- oldest pool opened 1108.5 days ago [2]
 
 ## Who is trading and what an exit costs
-- deep pool tape $WIF / SOL: 300 trades over 402 minutes [3]
-- bought $30.4k, sold $20.5k, net $10.0k ($1.5k per hour) [3]
-- 27 wallets on the tape, largest one 55.9%, round trips 18.5% [3]
+- deep pool tape $WIF / SOL: 300 trades over 147 minutes [3]
+- bought $21.1k, sold $12.5k, net $8.5k ($3.5k per hour) [3]
+- 24 wallets on the tape, largest one 83.0%, round trips 12.5% [3]
 - $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
 - $10,000 exit costs 0.6% (0.3% slippage plus 0.3% fee) [3]
-- $100,000 exit costs 2.8% (2.5% slippage plus 0.3% fee) [3]
+- $100,000 exit costs 2.9% (2.6% slippage plus 0.3% fee) [3]
   slippage is size / (deepest pool + size) on a constant-product pool, plus the pool fee
 
 ## Can supply be changed
 - mint authority none [4]
 - freeze authority none [4]
-- node answered at epoch 1103, slot 476,821,495 [4]
+- node answered at epoch 1103, slot 476,900,268 [4]
 
 ## Who holds it
-- no data: Solana RPC error: Too many requests for a specific RPC call
+- 264,846 wallets hold this token [5]
+- the top 10 hold 45.3%, the next 10 hold 10.8%, 10 to 40 hold 69.8% together [5]
+- everyone outside the top 40 holds the remaining 30.2% [5]
+- the deployer holds 0.0% of supply [5]
+- the buckets were computed at 2026-12-03T08:11:34Z [5]
 
 ## Not measured
-- dd_holders: Solana RPC error: Too many requests for a specific RPC call
 - dd_comps: comparables need a Coingecko key
 
 Sources
 
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm
-     read at 2026-12-03T03:33:21.168Z
+     read at 2026-12-03T08:15:09.757Z
 [2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/pools?page=1
-     read at 2026-12-03T03:33:22.741Z
+     read at 2026-12-03T08:15:12.101Z
 [3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx/trades
-     read at 2026-12-03T03:33:25.176Z
+     read at 2026-12-03T08:15:15.572Z
 [4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
-     read at 2026-12-03T03:33:27.116Z
-[5] dd_holders — https://api.mainnet-beta.solana.com
-     no data: Solana RPC error: Too many requests for a specific RPC call
+     read at 2026-12-03T08:15:20.834Z
+[5] geckoterminal token info, holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/info
+     read at 2026-12-03T08:15:26.437Z
 [6] dd_comps — https://api.coingecko.com/api/v3/coins
      no data: comparables need a Coingecko key
 
 Every figure above is followed by the source it came from. Where a tool could not
-answer, the memo says no data instead of guessing.</pre>
+answer, the memo says no data instead of guessing.
+</pre>
     </section>
 
   <div class="rule"></div>
-  <h2 style="font-size:20px;margin:0 0 12px">35 seconds, no narration</h2>
+  <h2 style="font-size:20px;margin:0 0 12px">38 seconds, no narration</h2>
   <p class="lede" style="margin-bottom:16px">
-    Six frames: the problem, the five tools, a real run, the guard, and the same
+    Six frames: the problem, the six tools, a real run, the guard, and the same
     tools giving two different answers.
   </p>
-  <video controls preload="metadata" playsinline poster="screenshot.png" style="width:100%;border:1px solid #232c38;border-radius:12px;background:#111820" src="demo.mp4"></video>
+  <video controls preload="metadata" playsinline poster="" style="width:100%;border:1px solid #232c38;border-radius:12px;background:#111820" src="demo.mp4"></video>
 
   <div class="rule"></div>
   <h2 style="font-size:20px;margin:0 0 12px">Run the same thing</h2>
   <div class="cmd"><code>git clone https://github.com/Jonesc2321601/solagent-dd &amp;&amp; cd solagent-dd<br>
 cp .env.example .env<br>
 node src/cli.js EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v<br>
-node src/cli.js --mcp&nbsp;&nbsp;# the same five tools over stdio MCP<br>
-node test/run.js&nbsp;&nbsp;# 9 offline tests, no network</code></div>
+node src/cli.js --mcp&nbsp;&nbsp;# the same six tools over stdio MCP<br>
+node test/run.js&nbsp;&nbsp;# 14 offline tests, no network</code></div>
 
   <footer>
     Built for the Superteam × Coingecko <strong>Long Tail</strong> hackathon,
