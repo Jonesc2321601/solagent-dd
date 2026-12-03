@@ -77,6 +77,31 @@ node test/run.js
 
 Node 22.18 or later. No dependencies: `fetch` is in the standard library.
 
+## Call it from another agent
+
+`examples/mcp-call.mjs` is a complete MCP client: it starts the server, lists the
+tools and calls two of them, using the same JSON-RPC over stdio any agent would.
+
+```sh
+node examples/mcp-call.mjs EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm
+```
+
+```
+server: solagent-dd 0.1.0
+tools: dd_token, dd_pools, dd_holders, dd_authorities, dd_flow, dd_comps
+
+dd_flow (isError=false):
+{
+  "tool": "dd_flow",
+  "endpoint": "https://api.geckoterminal.com/api/v2/networks/solana/pools/EP2ib6…/trades",
+  "value": { "trades": 300, "buyUsd": 28217.1, … }
+}
+```
+
+A tool that cannot read its data answers with `isError: true` and a `reason`,
+so the calling agent can decide to continue with what it has instead of
+inventing the missing number.
+
 ## What a memo looks like
 
 This is a real run (2026-12-03, `demo/memos/wif.md`), trimmed:
