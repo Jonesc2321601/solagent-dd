@@ -81,6 +81,10 @@ export function verdictOf(bundle) {
   const pools = get("dd_pools");
   const authorities = get("dd_authorities");
   const holders = get("dd_holders");
+  // The category is read early: a live mint is normal for a token whose peers
+  // all have one, and a hidden control for a token whose peers do not.
+  const comps = get("dd_comps");
+  const stablecoinPeer = /stable/.test(String(comps?.value?.categorySlug || ""));
 
   const reasons = [];
   let points = 0;
@@ -101,12 +105,20 @@ export function verdictOf(bundle) {
   if (authorities) {
     used += 1;
     if (authorities.value.mintAuthority) {
-      points -= 2;
-      reasons.push("the mint authority is still live, so supply can be increased");
+      if (stablecoinPeer) {
+        reasons.push("the mint authority is live, which is how a fiat-backed issuer creates supply, so it is reported and not scored");
+      } else {
+        points -= 2;
+        reasons.push("the mint authority is still live, so supply can be increased");
+      }
     }
     if (authorities.value.freezeAuthority) {
-      points -= 1;
-      reasons.push("the freeze authority is still live, so balances can be frozen");
+      if (stablecoinPeer) {
+        reasons.push("the freeze authority is live too: the issuer can freeze balances, which is standard for a regulated stablecoin");
+      } else {
+        points -= 1;
+        reasons.push("the freeze authority is still live, so balances can be frozen");
+      }
     }
   }
 
@@ -165,8 +177,6 @@ export function verdictOf(bundle) {
     };
   }
 
-
-  const comps = get("dd_comps");
   if (comps && comps.value.ratio !== null) {
     used += 1;
     const ratio = comps.value.ratio;

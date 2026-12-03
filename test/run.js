@@ -91,6 +91,31 @@ test("live mint authority and thin liquidity push the verdict to high", () => {
   assert.ok(verdict.reasons.some((line) => /oldest pool is under a day old/.test(line)));
 });
 
+test("a live mint is reported, not scored, when the peers all have one", () => {
+  // A fiat-backed issuer is supposed to hold the mint key; a memecoin holding it
+  // is a different fact. The category decides which one this is, and the delta
+  // is exactly the two points the live mint used to cost.
+  const base = () => {
+    const item = bundle();
+    item.evidence[1].value.liquidityUsd = 9000;
+    item.evidence[2].value.mintAuthority = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+    return item;
+  };
+
+  const stable = base();
+  stable.evidence = [...stable.evidence, { n: 6, tool: "dd_comps", value: { categorySlug: "usd-stablecoin", ratio: 0.03 } }];
+  const stableVerdict = verdictOf(stable);
+
+  const meme = base();
+  meme.evidence = [...meme.evidence, { n: 6, tool: "dd_comps", value: { categorySlug: "meme-token", ratio: 0.09 } }];
+  const memeVerdict = verdictOf(meme);
+
+  assert.equal(stableVerdict.points - memeVerdict.points, 2);
+  assert.ok(stableVerdict.reasons.some((line) => /reported and not scored/.test(line)));
+  assert.ok(!stableVerdict.reasons.some((line) => /supply can be increased/.test(line)));
+  assert.ok(memeVerdict.reasons.some((line) => /supply can be increased/.test(line)));
+});
+
 test("prose with a number the memo does not contain is dropped whole", () => {
   const memo = renderMemo(bundle(), verdictOf(bundle()));
   const prose = "Liquidity sits at $900.0k across 12 pools. The token trades at $4.20 with a 900% gain. Supply cannot be changed.";
