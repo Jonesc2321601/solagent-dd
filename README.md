@@ -17,6 +17,7 @@ backed by a recorded tool result is not printed: the agent writes
 - Deterministic by default. `--llm` optionally asks a model to write the prose
   from the evidence bundle, and the result is filtered back through the same
   citation guard, so the model cannot introduce a number that was not measured.
+- Two-minute pitch, narrated, one clip per claim: [docs/pitch.mp4](docs/pitch.mp4).
 
 ## What changed in week 1
 
