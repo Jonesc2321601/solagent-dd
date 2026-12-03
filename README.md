@@ -29,15 +29,24 @@ backed by a recorded tool result is not printed: the agent writes
   be mistaken for a quiet market.
 - `examples/mcp-call.mjs` starts the server, lists the tools, and calls two of
   them, so "it works as an MCP tool" is a command rather than a claim.
-- The test suite covers the flow maths offline: 14 assertions, no network.
+- Holder concentration is read from two hosts that do not share code: RugCheck
+  returns the twenty largest accounts by address, GeckoTerminal returns the
+  bucket shares and the time it computed them. When both answer, the memo prints
+  both and the gap between them, so a disagreement is visible instead of averaged
+  away.
+- `scripts/scorecard.mjs` runs the whole investigation over ten mints the reader
+  already knows and writes `demo/scorecard/scorecard.md`, one row per token.
+- A connection that resets is retried with backoff, because a host that drops one
+  connection in two is not a host that has no data. A 404 is still an answer and
+  is not retried.
+- The test suite covers the parsers, the retry rule, the cache window and the pool-depth
+  rule offline: 21 assertions, no network.
 
 Still not measured: comparables, which need a Coingecko key. They are printed as
-missing and kept out of the score. Holder concentration is measured: the public
-Solana nodes refuse `getTokenLargestAccounts`, so the bucket shares come from the
-GeckoTerminal token index, which stamps the time it computed them at.
+missing and kept out of the score.
 
 Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
-`docs/index.html`.
+`docs/index.html`. The ten-mint table is `demo/scorecard/scorecard.md`.
 
 ## The investigation
 
@@ -59,13 +68,15 @@ Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
 | `GET https://pro-api.coingecko.com/api/v3/coins/{id}` | category, market cap and 7d move for comparables |
 | `GET https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool}/trades` | the tape of the deepest pool: buy and sell dollars, wallets, round trips, the window it covers |
 | `GET https://api.geckoterminal.com/api/v2/networks/solana/tokens/{mint}/info` | how many wallets hold the token, the share held by the top 10, 11–20 and 21–40, the deployer's holding, and the time the buckets were computed at |
+| `GET https://api.rugcheck.xyz/v1/tokens/{mint}/report` | the twenty largest accounts by address, the mint and freeze authority as a second reading, LP lock on the deepest market, and the insider clusters it detected |
 
 The exit-cost figures come from that tape plus the pool reserve: slippage is
 `size / (deepest pool + size)` on a constant-product pool, with the pool fee
 added on top. The formula is printed in the memo, so a reader can disagree with
 it instead of having to trust it. The public host allows roughly 30 calls a
-minute, so `src/http.js` spaces calls 1.2 s apart; running the tool twice in a
-row still returns numbers instead of rate-limit noise.
+minute, so `src/http.js` spaces calls 4 s apart and retries a dropped connection
+with backoff; running the tool twice in a row still returns numbers instead of
+rate-limit noise.
 
 Without a key the agent reads the public GeckoTerminal dataset
 (`https://api.geckoterminal.com/api/v2`) for the same token and pool fields, and
@@ -131,28 +142,28 @@ This is a real run (2026-12-03, `demo/memos/wif.md`), trimmed:
 ```
 # dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T08:15:03.783Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T09:59:00.140Z
 
 Verdict: **low risk on the 3 signals measured, 1 not measured**.
 - the top 10 wallets hold 45% of supply
-- one wallet is 83% of the volume on that tape
+- one wallet is 56% of the volume on that tape
 
 ## What the market says
 - price $0.13 [1], 24h move no data [1]
-- market cap $133.11m [1], supply 998,836,267 [1]
+- market cap $129.42m [1], supply 998,836,267 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $2.60m across 20 pools [2]
+- liquidity $2.54m across 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool $WIF / SOL holds $3.78m [2]
-- 24h volume $297.2k, buys 5533 against sells 5638 [2]
-- oldest pool opened 1108.5 days ago [2]
+- deepest pool $WIF / SOL holds $3.68m [2]
+- 24h volume $324.6k, buys 6097 against sells 6259 [2]
+- oldest pool opened 1108.6 days ago [2]
 
 ## Who is trading and what an exit costs
-- deep pool tape $WIF / SOL: 300 trades over 147 minutes [3]
-- bought $21.1k, sold $12.5k, net $8.5k ($3.5k per hour) [3]
-- 24 wallets on the tape, largest one 83.0%, round trips 12.5% [3]
+- deep pool tape $WIF / SOL: 300 trades over 158 minutes [3]
+- bought $15.7k, sold $18.8k, net $-3.1k ($-1.2k per hour) [3]
+- 30 wallets on the tape, largest one 55.6%, round trips 10.0% [3]
 - $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
 - $10,000 exit costs 0.6% (0.3% slippage plus 0.3% fee) [3]
 - $100,000 exit costs 2.9% (2.6% slippage plus 0.3% fee) [3]
@@ -161,21 +172,40 @@ Verdict: **low risk on the 3 signals measured, 1 not measured**.
 ## Can supply be changed
 - mint authority none [4]
 - freeze authority none [4]
-- node answered at epoch 1103, slot 476,900,268 [4]
+- node answered at epoch 1104, slot 476,929,307 [4]
 
 ## Who holds it
-- 264,846 wallets hold this token [5]
-- the top 10 hold 45.3%, the next 10 hold 10.8%, 10 to 40 hold 69.8% together [5]
+- 264,848 wallets hold this token [5]
+- the largest account holds 15.4% of supply [5]
+- the top 5 hold 34.1% [5]
+- the top 10 hold 45.3% [5]
+- the next 10 hold 10.8%, and the 40 largest hold 69.8% together [5]
 - everyone outside the top 40 holds the remaining 30.2% [5]
 - the deployer holds 0.0% of supply [5]
-- the buckets were computed at 2026-12-03T08:11:34Z [5]
+- two hosts read the top 10 independently: rugcheck top holders, geckoterminal holder buckets, within 3.3 points [5]
+- the buckets were computed at 2026-12-03T09:57:31Z [5]
+- the node also returned the 20 largest accounts, their share of supply could not be computed [5]
 
 ## Not measured
 - dd_comps: comparables need a Coingecko key
 
-Sources (trimmed to the entry the paragraph below reads)
-[5] geckoterminal token info, holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQ…/info
-     read at 2026-12-03T08:15:26.437Z
+Sources
+
+[1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGS…
+     read at 2026-12-03T09:59:07.791Z
+[2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGS…
+     read at 2026-12-03T09:59:09.337Z
+[3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/EP2ib6d…
+     read at 2026-12-03T09:59:13.663Z
+[4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
+     read at 2026-12-03T09:59:16.272Z
+[5] rugcheck top holders + geckoterminal holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGS…
+     read at 2026-12-03T09:59:32.194Z
+[6] dd_comps — https://api.coingecko.com/api/v3/coins
+     no data: comparables need a Coingecko key
+
+Every figure above is followed by the source it came from. Where a tool could not
+answer, the memo says no data instead of guessing.
 ```
 
 Four parts of that output carry the argument. The supply figure arrived in base

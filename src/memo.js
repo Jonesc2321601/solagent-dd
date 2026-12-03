@@ -78,14 +78,29 @@ export function renderMemo(bundle, verdict) {
   lines.push("## Can you get out");
   if (pools) {
     const liquidity = bundle.liquidityUsd ?? pools.value.liquidityUsd;
-    lines.push(`- liquidity ${compactUsd(liquidity)} across ${pools.value.pools} pools [${pools.n}]`);
+    const counted = Number.isFinite(pools.value.depthPools) ? pools.value.depthPools : pools.value.pools;
+    const indexed = counted === pools.value.pools ? `${counted} pools` : `${counted} of ${pools.value.pools} pools`;
+    lines.push(`- liquidity ${compactUsd(liquidity)} across ${indexed} [${pools.n}]`);
     if (bundle.liquidityBasis) lines.push(`  measured as ${bundle.liquidityBasis}`);
     lines.push(`- deepest pool ${pools.value.deepestPool || "unnamed"} holds ${compactUsd(pools.value.deepestPoolUsd)} [${pools.n}]`);
+    if (Number.isFinite(pools.value.unbackedPools) && pools.value.unbackedPools > 0) {
+      lines.push(`- ${pools.value.unbackedPools} other pools reported a reserve their own 24h volume cannot support, and are left out of every figure here [${pools.n}]`);
+    }
+    if (pools.value.deepestPoolTrusted === false) {
+      lines.push("  no pool carried a reserve its trades support, so the pool named here is the busiest one and the exit cost is not measured");
+    }
     if (liquidity && pools.value.deepestPoolUsd && pools.value.deepestPoolUsd > liquidity * 1.5) {
       lines.push("  the provider's pool reserve is larger than its own token reserve, so the two disagree; treat both figures as indicative and read the pool yourself before sizing a trade");
     }
-    lines.push(`- 24h volume ${compactUsd(pools.value.volume24h)}, buys ${pools.value.buys24h} against sells ${pools.value.sells24h} [${pools.n}]`);
-    lines.push(`- oldest pool opened ${days(pools.value.oldestPoolHours)} ago [${pools.n}]`);
+    if (Number.isFinite(pools.value.volume24h)) {
+      lines.push(`- 24h volume ${compactUsd(pools.value.volume24h)}, buys ${pools.value.buys24h} against sells ${pools.value.sells24h} [${pools.n}]`);
+    }
+    if (Number.isFinite(pools.value.oldestPoolHours)) {
+      lines.push(`- oldest pool opened ${days(pools.value.oldestPoolHours)} ago [${pools.n}]`);
+    }
+    if (Number.isFinite(pools.value.lpLockedPct)) {
+      lines.push(`- the LP of the deepest market is ${pct(pools.value.lpLockedPct)} locked [${pools.n}]`);
+    }
   } else {
     lines.push("- no data: no pool endpoint answered, so exit liquidity is unknown");
   }
@@ -97,6 +112,9 @@ export function renderMemo(bundle, verdict) {
     lines.push(`- deep pool tape ${f.pool || "unnamed"}: ${number(f.trades, 0)} trades over ${number(f.windowMinutes, 0)} minutes [${flow.n}]`);
     lines.push(`- bought ${compactUsd(f.buyUsd)}, sold ${compactUsd(f.sellUsd)}, net ${compactUsd(f.netUsd)}${f.netPerHourUsd === null ? "" : ` (${compactUsd(f.netPerHourUsd)} per hour)`} [${flow.n}]`);
     lines.push(`- ${number(f.wallets, 0)} wallets on the tape, largest one ${pct(f.topWalletShare)}, round trips ${pct(f.roundTripShare)} [${flow.n}]`);
+    if (f.exit && f.exitTrusted === false) {
+      lines.push(`- the exit cost is not measured: the pool's reported reserve is not backed by its volume [${flow.n}]`);
+    }
     if (f.exit) {
       const row = (label, cost) => (cost
         ? `${label} exit costs ${pct(cost.total)} (${pct(cost.impact)} slippage plus ${pct(cost.fee)} fee) [${flow.n}]`
@@ -129,21 +147,39 @@ export function renderMemo(bundle, verdict) {
     if (value.holders !== null) {
       lines.push(`- ${number(value.holders, 0)} wallets hold this token [${holders.n}]`);
     }
-    lines.push(
-      `- the top 10 hold ${pct(value.top10Share)}, the next 10 hold ${pct(value.nextTenShare)}, ` +
-        `10 to 40 hold ${pct(value.top40Share)} together [${holders.n}]`,
-    );
+    if (value.top1Share !== null) {
+      lines.push(`- the largest account holds ${pct(value.top1Share)} of supply [${holders.n}]`);
+    }
+    if (value.top5Share !== null) {
+      lines.push(`- the top 5 hold ${pct(value.top5Share)} [${holders.n}]`);
+    }
+    lines.push(`- the top 10 hold ${pct(value.top10Share)} [${holders.n}]`);
+    if (value.top40Share !== null) {
+      lines.push(
+        `- the next 10 hold ${pct(value.nextTenShare)}, and the 40 largest hold ${pct(value.top40Share)} together [${holders.n}]`,
+      );
+    }
     if (value.restShare !== null) {
       lines.push(`- everyone outside the top 40 holds the remaining ${pct(value.restShare)} [${holders.n}]`);
     }
     if (value.developerShare !== null) {
       lines.push(`- the deployer holds ${pct(value.developerShare)} of supply [${holders.n}]`);
     }
+    if (value.insiderWallets) {
+      lines.push(`- ${number(value.insiderWallets, 0)} of the twenty largest accounts sit in a known insider cluster [${holders.n}]`);
+    }
+    if (value.sources && value.sources.length > 1) {
+      const spread = value.spread === null ? "on one host only" : `within ${(value.spread * 100).toFixed(1)} points`;
+      lines.push(`- two hosts read the top 10 independently: ${value.sources.join(", ")}, ${spread} [${holders.n}]`);
+    }
     if (value.lastUpdated) {
       lines.push(`- the buckets were computed at ${value.lastUpdated} [${holders.n}]`);
     }
     if (value.accounts !== null) {
-      lines.push(`- the node also returned the ${value.accounts} largest accounts, ${pct(value.rpcShare)} of supply [${holders.n}]`);
+      const share = value.rpcShare === null || value.rpcShare === undefined
+        ? "their share of supply could not be computed"
+        : pct(value.rpcShare) + " of supply";
+      lines.push(`- the node also returned the ${value.accounts} largest accounts, ${share} [${holders.n}]`);
     }
   } else {
     const reason = bundle.missing.find((item) => item.tool === "dd_holders");

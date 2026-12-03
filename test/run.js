@@ -11,6 +11,10 @@ import { serveMcp } from "../src/mcp.js";
 import { parseArgs } from "../src/cli.js";
 import { exitCost, summariseTrades, flowSummary } from "../src/flow.js";
 import { parseDistribution } from "../src/holders.js";
+import { isTransient } from "../src/http.js";
+import { topShares, deepestMarket, summariseReport } from "../src/rugcheck.js";
+import { depthTrusted, rowsFromPairs } from "../src/tools.js";
+import { cacheFresh } from "../src/http.js";
 
 const MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -203,4 +207,76 @@ test("token info without holder buckets is not turned into a zero", () => {
   assert.equal(parseDistribution(null), null);
   const thin = parseDistribution({ holders: { count: 12, distribution_percentage: {} } });
   assert.equal(thin, null);
+});
+
+test("a reset connection is retried, a 404 is not", () => {
+  assert.equal(isTransient(Object.assign(new Error("fetch failed"), { code: "ECONNRESET" })), true);
+  assert.equal(isTransient(Object.assign(new Error("connect"), { cause: { code: "UND_ERR_CONNECT_TIMEOUT" } })), true);
+  assert.equal(isTransient(new Error("fetch failed")), true);
+  assert.equal(isTransient(new Error("HTTP 404 from https://api.example/x")), false);
+  assert.equal(isTransient(new Error("that is not json")), false);
+});
+
+test("rugcheck holders become shares of supply with the biggest first", () => {
+  const shares = topShares([
+    { address: "a", pct: 15.4467, insider: false },
+    { address: "b", pct: 10.9228, insider: true },
+    { address: "c", pct: 3.0035, insider: false },
+  ]);
+  assert.equal(shares.count, 3);
+  assert.equal(shares.insiders, 1);
+  assert.ok(Math.abs(shares.top1Share - 0.154467) < 1e-6);
+  assert.ok(Math.abs(shares.top5Share - 0.29373) < 1e-5);
+  assert.equal(topShares([]), null);
+  assert.equal(topShares(null), null);
+});
+
+test("the deepest market is picked by money, not by order", () => {
+  const market = deepestMarket([
+    { marketType: "raydium", pubkey: "p1", lp: { baseUSD: 10, quoteUSD: 5, lpLockedPct: 40 } },
+    { marketType: "orca", pubkey: "p2", lp: { baseUSD: 900000, quoteUSD: 100000, lpLockedPct: 100 } },
+    { marketType: "empty", pubkey: "p3", lp: null },
+  ]);
+  assert.equal(market.marketType, "orca");
+  assert.equal(market.usd, 1000000);
+  assert.ok(Math.abs(market.lpLockedPct - 1) < 1e-9);
+  assert.equal(deepestMarket([]), null);
+});
+
+test("a report with no holders does not invent a concentration", () => {
+  const summary = summariseReport({ token: { supply: "1000", decimals: 6 }, topHolders: [], markets: [], mintAuthority: null });
+  assert.equal(summary.holders, null);
+  assert.equal(summary.markets, null);
+  assert.equal(summary.freezeAuthority, null);
+});
+
+test("a reserve the pool's own volume cannot support is not depth", () => {
+  assert.equal(depthTrusted(17_500_000, 90_000_000), true);
+  assert.equal(depthTrusted(8_051_218_405, 591_172), false);
+  assert.equal(depthTrusted(3_790_000, 299_000), true);
+  assert.equal(depthTrusted(0, 1_000_000), false);
+  assert.equal(depthTrusted(null, 10), false);
+  assert.equal(depthTrusted(500_000, null), true);
+  assert.equal(depthTrusted(2_000_000, null), false);
+});
+
+test("a cached read expires, and a read without a timestamp never counts", () => {
+  const now = 1_000_000;
+  assert.equal(cacheFresh({ at: now - 1000, value: 1 }, now, 600000), true);
+  assert.equal(cacheFresh({ at: now - 700000, value: 1 }, now, 600000), false);
+  assert.equal(cacheFresh({ at: now - 1000, value: 1 }, now, 0), false);
+  assert.equal(cacheFresh({ value: 1 }, now, 600000), false);
+  assert.equal(cacheFresh(null, now, 600000), false);
+});
+
+test("pairs from the second host land in the same row shape, trusted first", () => {
+  const rows = rowsFromPairs([
+    { liquidity: { usd: 8_000_000_000 }, volume: { h24: 500_000 }, baseToken: { symbol: "MONERO" }, quoteToken: { symbol: "USDC" }, pairAddress: "a" },
+    { liquidity: { usd: 4_000_000 }, volume: { h24: 900_000 }, baseToken: { symbol: "WIF" }, quoteToken: { symbol: "SOL" }, pairAddress: "b" },
+  ]);
+  assert.equal(rows[0].name, "WIF / SOL");
+  assert.equal(rows[0].trusted, true);
+  assert.equal(rows[1].trusted, false);
+  assert.equal(rows[1].reserve, 8_000_000_000);
+  assert.equal(rows[0].buys24h, null);
 });

@@ -6,6 +6,7 @@
 import { getJson, rpcCall } from "./http.js";
 import { flowSummary, fetchTrades } from "./flow.js";
 import { readDistribution, distributionUrl } from "./holders.js";
+import { readReport, reportUrl } from "./rugcheck.js";
 
 const ONCHAIN = "https://pro-api.coingecko.com/api/v3/onchain";
 const GECKO = "https://api.geckoterminal.com/api/v2";
@@ -26,21 +27,42 @@ function usd(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+// A pool's reserve only means something if trades support it. The index prices some
+// pools absurdly (a meme pool quoting $8b of reserve on $591k of 24h volume), and
+// sorting by that number picks the junk pool as the place where an exit happens.
+// The rule: a reserve more than 200x the pool's own 24h volume is not depth.
+const DEPTH_TO_VOLUME = 200;
+
+export function depthTrusted(reserve, volume24h) {
+  if (!Number.isFinite(reserve) || reserve <= 0) return false;
+  if (!Number.isFinite(volume24h) || volume24h <= 0) return reserve <= 1_000_000;
+  return reserve <= Math.max(volume24h * DEPTH_TO_VOLUME, 1_000_000);
+}
+
 function poolRows(pools) {
   const rows = (pools || []).map((pool) => {
     const attr = pool.attributes || pool;
     const created = attr.pool_created_at ? Date.parse(attr.pool_created_at) : NaN;
+    const reserve = usd(Number(attr.reserve_in_usd));
+    const volume24h = usd(Number((attr.volume_usd || {}).h24));
     return {
       name: attr.name || "",
       address: attr.address || "",
-      reserve: usd(Number(attr.reserve_in_usd)),
-      volume24h: usd(Number((attr.volume_usd || {}).h24)),
+      reserve,
+      volume24h,
+      trusted: depthTrusted(reserve, volume24h),
       buys24h: Number(((attr.transactions || {}).h24 || {}).buys) || 0,
       sells24h: Number(((attr.transactions || {}).h24 || {}).sells) || 0,
       ageHours: Number.isFinite(created) ? Math.max(0, (Date.now() - created) / 3600000) : null,
     };
   });
-  return rows.sort((a, b) => (b.reserve || 0) - (a.reserve || 0));
+  // The pool the tape is read from is the one with the most money it can actually
+  // support. Ties and the all-untrusted case fall back to volume.
+  return rows.sort((a, b) => {
+    if (a.trusted !== b.trusted) return a.trusted ? -1 : 1;
+    if (a.trusted) return (b.reserve || 0) - (a.reserve || 0);
+    return (b.volume24h || 0) - (a.volume24h || 0);
+  });
 }
 
 export async function ddToken(cfg, mint) {
@@ -81,6 +103,42 @@ export async function ddToken(cfg, mint) {
   return missing("dd_token", "no market endpoint answered", attempts[0].url);
 }
 
+const DEXSCREENER = "https://api.dexscreener.com/latest/dex/tokens";
+
+// DexScreener pairs, mapped onto the row shape the depth rule and the memo already use.
+export function rowsFromPairs(pairs) {
+  return (pairs || [])
+    .filter((pair) => pair && (pair.liquidity || pair.volume))
+    .map((pair) => {
+      const reserve = Number((pair.liquidity || {}).usd);
+      const volume24h = Number((pair.volume || {}).h24);
+      const base = (pair.baseToken || {}).symbol || "?";
+      const quote = (pair.quoteToken || {}).symbol || "?";
+      const created = pair.pairCreatedAt ? Number(pair.pairCreatedAt) : NaN;
+      return {
+        name: `${base} / ${quote}`,
+        address: pair.pairAddress || "",
+        reserve: Number.isFinite(reserve) && reserve > 0 ? reserve : null,
+        volume24h: Number.isFinite(volume24h) && volume24h > 0 ? volume24h : null,
+        trusted: depthTrusted(reserve, volume24h),
+        buys24h: null,
+        sells24h: null,
+        ageHours: Number.isFinite(created) ? Math.max(0, (Date.now() - created) / 3600000) : null,
+      };
+    })
+    .sort((a, b) => {
+      if (a.trusted !== b.trusted) return a.trusted ? -1 : 1;
+      if (a.trusted) return (b.reserve || 0) - (a.reserve || 0);
+      return (b.volume24h || 0) - (a.volume24h || 0);
+    });
+}
+
+async function readDexScreenerPools(cfg, mint) {
+  const url = `${DEXSCREENER}/${mint}`;
+  const body = await getJson(url, { headers: headers(cfg), proxy: cfg.proxy, timeoutMs: cfg.timeoutMs });
+  return { url, rows: rowsFromPairs((body && body.pairs) || []) };
+}
+
 export async function ddPools(cfg, mint) {
   const attempts = [
     { url: `${ONCHAIN}/networks/solana/tokens/${mint}/pools?page=1`, label: "coingecko onchain pools", needsKey: true },
@@ -92,19 +150,25 @@ export async function ddPools(cfg, mint) {
       const body = await getJson(attempt.url, { headers: headers(cfg), proxy: cfg.proxy, timeoutMs: cfg.timeoutMs });
       const rows = poolRows((body && body.data) || []);
       if (!rows.length) continue;
-      const total = rows.reduce((sum, row) => sum + (row.reserve || 0), 0);
+      const trusted = rows.filter((row) => row.trusted);
+      const depthRows = trusted.length ? trusted : rows;
+      const total = depthRows.reduce((sum, row) => sum + (row.reserve || 0), 0);
       const buys = rows.reduce((sum, row) => sum + row.buys24h, 0);
       const sells = rows.reduce((sum, row) => sum + row.sells24h, 0);
+      const deepest = depthRows[0];
       return {
         tool: "dd_pools",
         endpoint: attempt.url,
         label: attempt.label,
         value: {
           pools: rows.length,
+          depthPools: depthRows.length,
+          unbackedPools: rows.length - depthRows.length,
           liquidityUsd: total,
-          deepestPoolUsd: rows[0].reserve,
-          deepestPool: rows[0].name,
-          deepestPoolAddress: rows[0].address,
+          deepestPoolUsd: deepest.reserve,
+          deepestPool: deepest.name,
+          deepestPoolAddress: deepest.address,
+          deepestPoolTrusted: Boolean(deepest.trusted),
           volume24h: rows.reduce((sum, row) => sum + (row.volume24h || 0), 0),
           buys24h: buys,
           sells24h: sells,
@@ -113,37 +177,121 @@ export async function ddPools(cfg, mint) {
         at: new Date().toISOString(),
       };
     } catch (err) {
-      if (attempt === attempts[attempts.length - 1]) return missing("dd_pools", err.message, attempt.url);
+      if (attempt === attempts[attempts.length - 1]) {
+        // Second and third homes for the pool list: another data host, then the
+        // risk report. Both carry depth and pool count but no trade tape, so the
+        // exit cost stays measurable and the flow does not.
+        try {
+          const alternate = await readDexScreenerPools(cfg, mint);
+          if (alternate.rows.length) {
+            const trustedRows = alternate.rows.filter((row) => row.trusted);
+            const depthRows = trustedRows.length ? trustedRows : alternate.rows;
+            const deepest = depthRows[0];
+            return {
+              tool: "dd_pools",
+              endpoint: alternate.url,
+              label: "dexscreener pairs",
+              value: {
+                pools: alternate.rows.length,
+                depthPools: depthRows.length,
+                unbackedPools: alternate.rows.length - depthRows.length,
+                liquidityUsd: depthRows.reduce((sum, row) => sum + (row.reserve || 0), 0),
+                deepestPoolUsd: deepest.reserve,
+                deepestPool: deepest.name,
+                deepestPoolAddress: deepest.address,
+                deepestPoolTrusted: Boolean(deepest.trusted),
+                volume24h: alternate.rows.reduce((sum, row) => sum + (row.volume24h || 0), 0),
+                buys24h: null,
+                sells24h: null,
+                oldestPoolHours: Math.max(...alternate.rows.map((row) => row.ageHours || 0)),
+              },
+              at: new Date().toISOString(),
+            };
+          }
+        } catch {
+          // Fall through to the risk report below.
+        }
+        try {
+          const report = await readReport(cfg, mint);
+          if (report.markets && report.markets.deepest) {
+            return {
+              tool: "dd_pools",
+              endpoint: reportUrl(mint),
+              label: "rugcheck markets, deepest market only",
+              value: {
+                pools: report.markets.count,
+                liquidityUsd: report.totalLiquidityUsd,
+                deepestPoolUsd: report.markets.deepest.usd,
+                deepestPool: report.markets.deepest.marketType,
+                deepestPoolAddress: null,
+                volume24h: null,
+                buys24h: null,
+                sells24h: null,
+                oldestPoolHours: null,
+                lpLockedPct: report.markets.deepest.lpLockedPct,
+              },
+              at: new Date().toISOString(),
+            };
+          }
+        } catch (second) {
+          return missing("dd_pools", `${err.message}; ${second.message}`, attempt.url);
+        }
+        return missing("dd_pools", err.message, attempt.url);
+      }
     }
   }
   return missing("dd_pools", "no pool endpoint answered", attempts[0].url);
 }
 
 export async function ddAuthorities(cfg, mint) {
+  let reason = "mint account not found";
   try {
     const account = await rpcCall(cfg.rpc, "getAccountInfo", [mint, { encoding: "jsonParsed" }], { timeoutMs: cfg.timeoutMs });
     const info = account && account.value && account.value.data && account.value.data.parsed
       ? account.value.data.parsed.info
       : null;
-    if (!info) return missing("dd_authorities", "mint account not found", cfg.rpc);
-    const epoch = await rpcCall(cfg.rpc, "getEpochInfo", [], { timeoutMs: cfg.timeoutMs });
+    if (!info) reason = "the mint account is not on this node";
+    if (info) {
+      const epoch = await rpcCall(cfg.rpc, "getEpochInfo", [], { timeoutMs: cfg.timeoutMs });
+      return {
+        tool: "dd_authorities",
+        endpoint: cfg.rpc,
+        label: "solana rpc getAccountInfo",
+        value: {
+          owner: account.value.owner,
+          decimals: info.decimals,
+          supply: Number(info.supply) / Math.pow(10, info.decimals || 0),
+          mintAuthority: info.mintAuthority || null,
+          freezeAuthority: info.freezeAuthority || null,
+          epoch: epoch ? epoch.epoch : null,
+          slot: epoch ? epoch.absoluteSlot : null,
+        },
+        at: new Date().toISOString(),
+      };
+    }
+  } catch (err) {
+    reason = err.message;
+  }
+
+  // Same two authorities, read by a host that does not rate-limit the call.
+  try {
+    const report = await readReport(cfg, mint);
     return {
       tool: "dd_authorities",
-      endpoint: cfg.rpc,
-      label: "solana rpc getAccountInfo",
+      endpoint: reportUrl(mint),
+      label: "rugcheck report, mint and freeze authority",
       value: {
-        owner: account.value.owner,
-        decimals: info.decimals,
-        supply: Number(info.supply) / Math.pow(10, info.decimals || 0),
-        mintAuthority: info.mintAuthority || null,
-        freezeAuthority: info.freezeAuthority || null,
-        epoch: epoch ? epoch.epoch : null,
-        slot: epoch ? epoch.absoluteSlot : null,
+        decimals: report.decimals,
+        supply: report.supplyRaw && report.decimals !== null ? Number(report.supplyRaw) / Math.pow(10, report.decimals) : null,
+        mintAuthority: report.mintAuthority,
+        freezeAuthority: report.freezeAuthority,
+        deployPlatform: null,
+        slot: null,
       },
       at: new Date().toISOString(),
     };
   } catch (err) {
-    return missing("dd_authorities", err.message, cfg.rpc);
+    return missing("dd_authorities", `${reason}; ${err.message}`, cfg.rpc);
   }
 }
 
@@ -184,26 +332,53 @@ export async function ddHolders(cfg, mint, supply) {
     if (lastReason === "no node configured") lastReason = err.message;
   }
 
-  if (!distribution && !largest) return missing("dd_holders", lastReason, endpoint);
+  // The second opinion: RugCheck answers with the twenty largest accounts by
+  // address, which survives the hosts that refuse an RPC holder call.
+  let second = null;
+  let secondReason = null;
+  try {
+    second = await readReport(cfg, mint);
+  } catch (err) {
+    secondReason = err.message;
+  }
+
+  if (!distribution && !largest && !second) {
+    return missing("dd_holders", `${lastReason}; ${secondReason || "the second source gave nothing"}`, endpoint);
+  }
+
+  const sources = [];
+  if (largest) sources.push("solana rpc getTokenLargestAccounts");
+  if (second) sources.push("rugcheck top holders");
+  if (distribution) sources.push("geckoterminal holder buckets");
+
+  const top10 = [];
+  if (distribution) top10.push(distribution.top10Share);
+  if (second && second.holders) top10.push(second.holders.top10Share);
+  const spread = top10.length === 2 ? Number(Math.abs(top10[0] - top10[1]).toFixed(4)) : null;
 
   return {
     tool: "dd_holders",
     endpoint,
-    label: distribution ? "geckoterminal token info, holder buckets" : "solana rpc getTokenLargestAccounts",
+    label: sources.join(" + "),
     value: {
-      holders: distribution ? distribution.holders : null,
-      top10Share: distribution ? distribution.top10Share : largest ? largest.share : null,
+      holders: distribution ? distribution.holders : second ? second.totalHolders : null,
+      top1Share: second && second.holders ? second.holders.top1Share : null,
+      top5Share: second && second.holders ? second.holders.top5Share : null,
+      top10Share: distribution ? distribution.top10Share : second && second.holders ? second.holders.top10Share : largest ? largest.share : null,
       top40Share: distribution ? distribution.top40Share : null,
       nextTenShare: distribution ? distribution.nextTenShare : null,
       nextTwentyShare: distribution ? distribution.nextTwentyShare : null,
       restShare: distribution ? distribution.restShare : null,
       lastUpdated: distribution ? distribution.lastUpdated : null,
-      developerShare: distribution ? distribution.developerShare : null,
+      developerShare: distribution ? distribution.developerShare : second ? second.creatorShare : null,
       honeypot: distribution ? distribution.honeypot : null,
-      gtScore: distribution ? distribution.gtScore : null,
-      accounts: largest ? largest.accounts : null,
+      gtScore: distribution ? distribution.gtScore : second ? second.score : null,
+      accounts: largest ? largest.accounts : second && second.holders ? second.holders.count : null,
       largest: largest ? largest.largestAmount : null,
       rpcShare: largest && largest.share !== null ? largest.share : null,
+      sources,
+      spread: spread,
+      insiderWallets: second && second.holders ? second.holders.insiders : null,
     },
     at: new Date().toISOString(),
   };
@@ -242,16 +417,19 @@ export async function ddFlow(cfg, mint, pools) {
   const url = `${GECKO}/networks/solana/pools/${pools.value.deepestPoolAddress}/trades`;
   try {
     const rows = await fetchTrades(cfg, pools.value.deepestPoolAddress);
+    // A reserve the pool's volume cannot support would make the exit cost look free,
+    // so the tape is still read and the cost is left unmeasured.
+    const trustedDepth = pools.value.deepestPoolTrusted !== false;
     const value = flowSummary(rows, {
       poolName: pools.value.deepestPool,
-      poolUsd: pools.value.deepestPoolUsd,
+      poolUsd: trustedDepth ? pools.value.deepestPoolUsd : null,
     });
     if (!value) return missing("dd_flow", "the tape carried no usable trades", url);
     return {
       tool: "dd_flow",
       endpoint: url,
       label: "geckoterminal trades of the deepest pool",
-      value: { ...value, mint },
+      value: { ...value, mint, exitTrusted: trustedDepth },
       at: new Date().toISOString(),
     };
   } catch (err) {

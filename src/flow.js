@@ -2,6 +2,8 @@
 // what a given size would cost to exit. The tape is a sample, not the whole
 // book, so the window it covers travels with every number.
 
+import { getJson } from "./http.js";
+
 const GECKO = "https://api.geckoterminal.com/api/v2";
 
 function num(value) {
@@ -91,14 +93,19 @@ export function flowSummary(rows, { poolName, poolUsd } = {}) {
   };
 }
 
+// The tape endpoint is the first thing the public host throttles, and a throttled
+// tape is not an empty pool. It goes through the shared reader so it is paced and
+// retried like every other call, and it waits longer than the others between
+// attempts because this endpoint hands out a small budget.
 export async function fetchTrades(cfg, poolAddress, { limit = 300 } = {}) {
   const url = `${GECKO}/networks/solana/pools/${poolAddress}/trades`;
-  const res = await fetch(url, {
-    headers: { accept: "application/json", "user-agent": "solagent-dd/0.1" },
-    signal: AbortSignal.timeout(cfg.timeoutMs || 20000),
+  const body = await getJson(url, {
+    headers: { accept: "application/json", "user-agent": "solagent-dd (+https://github.com/Jonesc2321601/solagent-dd)" },
+    proxy: cfg.proxy,
+    timeoutMs: cfg.timeoutMs,
+    attempts: 4,
+    retryAfter: 12000,
   });
-  if (!res.ok) throw new Error(`trades endpoint said HTTP ${res.status}`);
-  const body = await res.json();
   const rows = (body && body.data) || [];
   return rows.slice(0, limit);
 }

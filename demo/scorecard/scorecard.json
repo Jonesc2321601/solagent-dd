@@ -1,0 +1,279 @@
+{
+  "ranAt": "2026-12-03T09:56:39.398Z",
+  "mints": [
+    {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "label": "USDC",
+      "verdict": "high",
+      "points": -1,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 9630484,
+      "top1": null,
+      "top10": 0.373548,
+      "holdersSource": [
+        "rugcheck top holders",
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 17432826.5109,
+      "deepest": 17432826.5109,
+      "poolCount": 20,
+      "depthPools": 1,
+      "exit10k": 0.003573301580093743,
+      "netUsd": 78067.42474741669,
+      "tapeWallets": 74,
+      "topWallet": 0.631783080716578,
+      "mintAuthority": "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG",
+      "freezeAuthority": "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar",
+      "ms": 22452
+    },
+    {
+      "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "label": "WIF",
+      "verdict": "low",
+      "points": 2,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 264849,
+      "top1": 0.154467,
+      "top10": 0.452905,
+      "holdersSource": [
+        "rugcheck top holders",
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 3878107.488999999,
+      "deepest": 3698715.2947,
+      "poolCount": 20,
+      "depthPools": 20,
+      "exit10k": 0.005696351487074423,
+      "netUsd": 518.0896573643986,
+      "tapeWallets": 26,
+      "topWallet": 0.6032101369033841,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 57413
+    },
+    {
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "label": "JUP",
+      "verdict": "medium",
+      "points": 0,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 825253,
+      "top1": null,
+      "top10": 0.646347,
+      "holdersSource": [
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 3433536.829999999,
+      "deepest": 1486141.5626,
+      "poolCount": 20,
+      "depthPools": 20,
+      "exit10k": 0.009683859502320064,
+      "netUsd": -7888.846132663661,
+      "tapeWallets": 63,
+      "topWallet": 0.48635524049397644,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 53659
+    },
+    {
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "label": "Bonk",
+      "verdict": "low",
+      "points": 2,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 1021258,
+      "top1": null,
+      "top10": 0.40541400000000005,
+      "holdersSource": [
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 755052.3696000001,
+      "deepest": 200696.0638,
+      "poolCount": 20,
+      "depthPools": 20,
+      "exit10k": 0.05046173146116458,
+      "netUsd": 56.789888478034754,
+      "tapeWallets": 89,
+      "topWallet": 0.408905899928712,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 42390
+    },
+    {
+      "mint": "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+      "label": "PYTH",
+      "verdict": "low",
+      "points": 2,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 297480,
+      "top1": 0.127219,
+      "top10": 0.456164,
+      "holdersSource": [
+        "rugcheck top holders",
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 433953.35410000006,
+      "deepest": 257924.5849,
+      "poolCount": 20,
+      "depthPools": 20,
+      "exit10k": 0.04032393577742182,
+      "netUsd": -10071.212497801822,
+      "tapeWallets": 19,
+      "topWallet": 0.2824213489720417,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 26852
+    },
+    {
+      "mint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+      "label": "JTO",
+      "verdict": "low",
+      "points": 2,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 89443,
+      "top1": 0.213156,
+      "top10": 0.49247799999999997,
+      "holdersSource": [
+        "rugcheck top holders",
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 903923.416,
+      "deepest": 601638.301,
+      "poolCount": 20,
+      "depthPools": 20,
+      "exit10k": 0.019349532041486723,
+      "netUsd": 6380.250366459237,
+      "tapeWallets": 91,
+      "topWallet": 0.43182499588137246,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 38287
+    },
+    {
+      "mint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      "label": "RAY",
+      "verdict": "medium",
+      "points": 0,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 214479,
+      "top1": null,
+      "top10": 0.828569,
+      "holdersSource": [
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 12621658.735300006,
+      "deepest": 5379664.0789,
+      "poolCount": 20,
+      "depthPools": 20,
+      "exit10k": 0.004855403203911911,
+      "netUsd": -5809.790836517594,
+      "tapeWallets": 38,
+      "topWallet": 0.5400808559307754,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 57184
+    },
+    {
+      "mint": "85VBFQZC9TZkfaptBWjvUw7YbZjy52A6mjtPGjstQAmQ",
+      "label": "W",
+      "verdict": "medium",
+      "points": 1,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 100024,
+      "top1": null,
+      "top10": 0.352149,
+      "holdersSource": [
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 185851.54070000004,
+      "deepest": 99943.9174,
+      "poolCount": 20,
+      "depthPools": 19,
+      "exit10k": 0.09395546380813241,
+      "netUsd": -1412.7209009819908,
+      "tapeWallets": 62,
+      "topWallet": 0.5231465765979242,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 41096
+    },
+    {
+      "mint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+      "label": "MEW",
+      "verdict": "medium",
+      "points": 0,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 156509,
+      "top1": null,
+      "top10": 0.768395,
+      "holdersSource": [
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 7367607.672600002,
+      "deepest": 5844345.0349,
+      "poolCount": 20,
+      "depthPools": 18,
+      "exit10k": 0.004708133008967896,
+      "netUsd": 10612.60133376977,
+      "tapeWallets": 54,
+      "topWallet": 0.5182478077292144,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 47945
+    },
+    {
+      "mint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+      "label": "PENGU",
+      "verdict": "low",
+      "points": 2,
+      "measured": 5,
+      "missing": [
+        "dd_comps"
+      ],
+      "wallets": 562454,
+      "top1": null,
+      "top10": 0.44832099999999997,
+      "holdersSource": [
+        "geckoterminal holder buckets"
+      ],
+      "liquidity": 3417428.1771000004,
+      "deepest": 2127117.1111,
+      "poolCount": 20,
+      "depthPools": 19,
+      "exit10k": 0.007679200755101755,
+      "netUsd": -31792.845096971076,
+      "tapeWallets": 57,
+      "topWallet": 0.15035602934288345,
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "ms": 53254
+    }
+  ]
+}

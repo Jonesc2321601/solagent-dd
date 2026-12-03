@@ -6,17 +6,17 @@
 <style>
   :root {
     --bg: #0d1117; --panel: #151b23; --line: #232c38;
-    --ink: #e6edf3; --dim: #8b98a8; --accent: #5eead4; --warn: #f0b429;
+    --ink: #e6edf3; --dim: #8b98a8; --accent: #5eead4; --warn: #f0b429; --bad: #f87171; --ok: #4ade80;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
     font: 16px/1.6 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  main { max-width: 920px; margin: 0 auto; padding: 56px 24px 96px; }
+  main { max-width: 980px; margin: 0 auto; padding: 56px 24px 96px; }
   h1 { font-size: 34px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.02em; }
   h1 code { color: var(--accent); font-weight: 600; }
-  .lede { color: var(--dim); font-size: 18px; margin: 0 0 32px; max-width: 62ch; }
+  .lede { color: var(--dim); font-size: 18px; margin: 0 0 32px; max-width: 66ch; }
   .rule { height: 1px; background: var(--line); margin: 40px 0; }
   .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 0 0 8px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
@@ -31,6 +31,18 @@
   }
   code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
   .cmd { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.tok { color: var(--ink); font-weight: 600; }
+  .nd { color: #6b7684; }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip.ok { background: rgba(74, 222, 128, .14); color: var(--ok); }
+  .chip.warn { background: rgba(240, 180, 41, .16); color: var(--warn); }
+  .chip.bad { background: rgba(248, 113, 113, .16); color: var(--bad); }
   footer { color: var(--dim); font-size: 14px; margin-top: 48px; }
   a { color: var(--accent); }
   .note { color: var(--warn); }
@@ -51,10 +63,10 @@
       bottom of each memo lists the endpoint and the read time for every marker.</p>
     </div>
     <div class="card">
-      <h3>Missing stays missing</h3>
-      <p>Public Solana nodes refuse the holder call, so the buckets come from an index
-      that prints when it computed them: the top 10, 11–20 and 21–40 shares, plus the wallet
-      count and the deployer's holding. If that read fails too, the section says so.</p>
+      <h3>Two hosts, one number</h3>
+      <p>Holder concentration is read twice: RugCheck returns the twenty largest accounts
+      by address, GeckoTerminal returns the bucket shares and the time it computed them.
+      When both answer, the memo prints the gap between them.</p>
     </div>
     <div class="card">
       <h3>The narrator cannot invent</h3>
@@ -62,6 +74,32 @@
       any number the evidence does not contain takes the whole sentence out.</p>
     </div>
   </div>
+
+  <div class="rule"></div>
+  <h2 style="font-size:20px;margin:0 0 12px">Ten mints, one command</h2>
+    <p class="muted" style="margin:0 0 12px;max-width:78ch">Two independent hosts read the same token, so a number that only one of them reports shows up as a disagreement instead of a fact. A pool whose reserve its own 24h volume cannot support is counted and left out of the depth figure.</p>
+  <p class="lede" style="margin-bottom:16px">
+    <code>node scripts/scorecard.mjs</code> runs the whole investigation over ten tokens the
+    reader already knows. A cell that says <span class="nd">no data</span> is a reading a host
+    refused on that run, kept as no data. Verdict points: a live privilege or a concentrated
+    float takes points away, a deep float with no live privilege adds one.
+  </p>
+  <div class="scroll">
+  <table>
+    <thead><tr>
+      <th>token</th><th>verdict</th><th>measured</th><th>top 10</th><th>top 1</th>
+      <th>wallets</th><th>$10k exit</th><th>net on tape</th><th>tape wallets</th>
+      <th>mint / freeze</th><th>deepest pool</th>
+    </tr></thead>
+    <tbody>
+      <tr><td class="tok">USDC</td><td><span class="chip bad">high -1</span></td><td>5/6</td><td>37.4%</td><td><span class="nd">no data</span></td><td>9,630,484</td><td>0.36%</td><td>$78.1k</td><td>74</td><td>live / live</td><td>$17.43m <span class="nd">of 20</span></td></tr><tr><td class="tok">WIF</td><td><span class="chip ok">low +2</span></td><td>5/6</td><td>45.3%</td><td>15.4%</td><td>264,849</td><td>0.57%</td><td>$518</td><td>26</td><td>none / none</td><td>$3.70m <span class="nd">of 20</span></td></tr><tr><td class="tok">JUP</td><td><span class="chip warn">medium +0</span></td><td>5/6</td><td>64.6%</td><td><span class="nd">no data</span></td><td>825,253</td><td>0.97%</td><td>-$7.9k</td><td>63</td><td>none / none</td><td>$1.49m <span class="nd">of 20</span></td></tr><tr><td class="tok">Bonk</td><td><span class="chip ok">low +2</span></td><td>5/6</td><td>40.5%</td><td><span class="nd">no data</span></td><td>1,021,258</td><td>5.05%</td><td>$57</td><td>89</td><td>none / none</td><td>$200.7k <span class="nd">of 20</span></td></tr><tr><td class="tok">PYTH</td><td><span class="chip ok">low +2</span></td><td>5/6</td><td>45.6%</td><td>12.7%</td><td>297,480</td><td>4.03%</td><td>-$10.1k</td><td>19</td><td>none / none</td><td>$257.9k <span class="nd">of 20</span></td></tr><tr><td class="tok">JTO</td><td><span class="chip ok">low +2</span></td><td>5/6</td><td>49.2%</td><td>21.3%</td><td>89,443</td><td>1.93%</td><td>$6.4k</td><td>91</td><td>none / none</td><td>$601.6k <span class="nd">of 20</span></td></tr><tr><td class="tok">RAY</td><td><span class="chip warn">medium +0</span></td><td>5/6</td><td>82.9%</td><td><span class="nd">no data</span></td><td>214,479</td><td>0.49%</td><td>-$5.8k</td><td>38</td><td>none / none</td><td>$5.38m <span class="nd">of 20</span></td></tr><tr><td class="tok">W</td><td><span class="chip warn">medium +1</span></td><td>5/6</td><td>35.2%</td><td><span class="nd">no data</span></td><td>100,024</td><td>9.40%</td><td>-$1.4k</td><td>62</td><td>none / none</td><td>$99.9k <span class="nd">of 20</span></td></tr><tr><td class="tok">MEW</td><td><span class="chip warn">medium +0</span></td><td>5/6</td><td>76.8%</td><td><span class="nd">no data</span></td><td>156,509</td><td>0.47%</td><td>$10.6k</td><td>54</td><td>none / none</td><td>$5.84m <span class="nd">of 20</span></td></tr><tr><td class="tok">PENGU</td><td><span class="chip ok">low +2</span></td><td>5/6</td><td>44.8%</td><td><span class="nd">no data</span></td><td>562,454</td><td>0.77%</td><td>-$31.8k</td><td>57</td><td>none / none</td><td>$2.13m <span class="nd">of 20</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lede" style="margin-top:12px">
+    What the table cannot tell you: whether the volume was real, who the wallets belong to, and
+    what the float looks like after the next unlock. Those stay unmeasured rather than guessed.
+  </p>
 
   <div class="rule"></div>
   <h2 style="font-size:20px;margin:0 0 12px">Same tools, two different answers</h2>
@@ -76,47 +114,48 @@
       <h2>USDC — a token with live mint and freeze authority</h2>
       <pre># USD Coin (USDC) — due diligence
 
-mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-03T08:16:31.857Z
+mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, run 2026-12-03T10:01:02.097Z
 
 Verdict: **high risk on the 3 signals measured, 1 not measured**.
 - the mint authority is still live, so supply can be increased
 - the freeze authority is still live, so balances can be frozen
 - the top 10 wallets hold 37% of supply
-- one wallet is 98% of the volume on that tape
 
 ## What the market says
 - price $1.00 [1], 24h move no data [1]
-- market cap $68.54b [1], supply 8,233,104,270 [1]
+- market cap $68.48b [1], supply 8,134,820,965 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $302.09m across 20 pools [2]
+- liquidity $297.93m across 1 of 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool GRAM / USDC holds $9.24b [2]
-  the provider&#x27;s pool reserve is larger than its own token reserve, so the two disagree; treat both figures as indicative and read the pool yourself before sizing a trade
-- 24h volume $94.19m, buys 52589 against sells 45071 [2]
-- oldest pool opened 216.3 days ago [2]
+- deepest pool SOL / USDC holds $17.19m [2]
+- 19 other pools reported a reserve their own 24h volume cannot support, and are left out of every figure here [2]
+- 24h volume $111.60m, buys 59125 against sells 51637 [2]
+- oldest pool opened 216.4 days ago [2]
 
 ## Who is trading and what an exit costs
-- deep pool tape GRAM / USDC: 11 trades over 554 minutes [3]
-- bought $28.4k, sold $28.4k, net $35.55 ($3.85 per hour) [3]
-- 4 wallets on the tape, largest one 97.8%, round trips 75.0% [3]
+- deep pool tape SOL / USDC: 300 trades over 1 minutes [3]
+- bought $404.7k, sold $378.3k, net $26.4k ($2.57m per hour) [3]
+- 103 wallets on the tape, largest one 25.0%, round trips 9.7% [3]
 - $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
-- $10,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
-- $100,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
+- $10,000 exit costs 0.4% (0.1% slippage plus 0.3% fee) [3]
+- $100,000 exit costs 0.9% (0.6% slippage plus 0.3% fee) [3]
   slippage is size / (deepest pool + size) on a constant-product pool, plus the pool fee
 
 ## Can supply be changed
 - mint authority `BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG` [4]
 - freeze authority `7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar` [4]
-- node answered at epoch 1103, slot 476,900,703 [4]
+- node answered at epoch 1104, slot 476,929,883 [4]
 
 ## Who holds it
-- 9,631,911 wallets hold this token [5]
-- the top 10 hold 37.5%, the next 10 hold 5.3%, 10 to 40 hold 47.9% together [5]
-- everyone outside the top 40 holds the remaining 52.1% [5]
+- 9,630,139 wallets hold this token [5]
+- the top 10 hold 36.6% [5]
+- the next 10 hold 5.6%, and the 40 largest hold 47.6% together [5]
+- everyone outside the top 40 holds the remaining 52.4% [5]
 - the deployer holds 0.0% of supply [5]
-- the buckets were computed at 2026-12-03T08:05:09Z [5]
+- two hosts read the top 10 independently: rugcheck top holders, geckoterminal holder buckets, on one host only [5]
+- the buckets were computed at 2026-12-03T09:58:47Z [5]
 
 ## Not measured
 - dd_comps: comparables need a Coingecko key
@@ -124,49 +163,48 @@ Verdict: **high risk on the 3 signals measured, 1 not measured**.
 Sources
 
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-     read at 2026-12-03T08:16:41.460Z
+     read at 2026-12-03T10:01:06.884Z
 [2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1
-     read at 2026-12-03T08:16:44.980Z
-[3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/6fYS7zGwvUX8sPj2tjPkhkoMNESCuzMa3xMP6mZ3KsqL/trades
-     read at 2026-12-03T08:16:48.317Z
+     read at 2026-12-03T10:01:08.954Z
+[3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE/trades
+     read at 2026-12-03T10:01:13.900Z
 [4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
-     read at 2026-12-03T08:16:53.686Z
-[5] geckoterminal token info, holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/info
-     read at 2026-12-03T08:16:59.289Z
+     read at 2026-12-03T10:01:18.441Z
+[5] rugcheck top holders + geckoterminal holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/info
+     read at 2026-12-03T10:01:28.791Z
 [6] dd_comps — https://api.coingecko.com/api/v3/coins
      no data: comparables need a Coingecko key
 
 Every figure above is followed by the source it came from. Where a tool could not
-answer, the memo says no data instead of guessing.
-</pre>
+answer, the memo says no data instead of guessing.</pre>
     </section>
 
     <section class="memo">
       <h2>dogwifhat — the same tools, opposite answer on supply control</h2>
       <pre># dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T08:15:03.783Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T09:59:00.140Z
 
 Verdict: **low risk on the 3 signals measured, 1 not measured**.
 - the top 10 wallets hold 45% of supply
-- one wallet is 83% of the volume on that tape
+- one wallet is 56% of the volume on that tape
 
 ## What the market says
 - price $0.13 [1], 24h move no data [1]
-- market cap $133.11m [1], supply 998,836,267 [1]
+- market cap $129.42m [1], supply 998,836,267 [1]
   supply figure divided by 10^6 to leave base units
 
 ## Can you get out
-- liquidity $2.60m across 20 pools [2]
+- liquidity $2.54m across 20 pools [2]
   measured as token-level reserve across all pools
-- deepest pool $WIF / SOL holds $3.78m [2]
-- 24h volume $297.2k, buys 5533 against sells 5638 [2]
-- oldest pool opened 1108.5 days ago [2]
+- deepest pool $WIF / SOL holds $3.68m [2]
+- 24h volume $324.6k, buys 6097 against sells 6259 [2]
+- oldest pool opened 1108.6 days ago [2]
 
 ## Who is trading and what an exit costs
-- deep pool tape $WIF / SOL: 300 trades over 147 minutes [3]
-- bought $21.1k, sold $12.5k, net $8.5k ($3.5k per hour) [3]
-- 24 wallets on the tape, largest one 83.0%, round trips 12.5% [3]
+- deep pool tape $WIF / SOL: 300 trades over 158 minutes [3]
+- bought $15.7k, sold $18.8k, net $-3.1k ($-1.2k per hour) [3]
+- 30 wallets on the tape, largest one 55.6%, round trips 10.0% [3]
 - $1,000 exit costs 0.3% (0.0% slippage plus 0.3% fee) [3]
 - $10,000 exit costs 0.6% (0.3% slippage plus 0.3% fee) [3]
 - $100,000 exit costs 2.9% (2.6% slippage plus 0.3% fee) [3]
@@ -175,14 +213,19 @@ Verdict: **low risk on the 3 signals measured, 1 not measured**.
 ## Can supply be changed
 - mint authority none [4]
 - freeze authority none [4]
-- node answered at epoch 1103, slot 476,900,268 [4]
+- node answered at epoch 1104, slot 476,929,307 [4]
 
 ## Who holds it
-- 264,846 wallets hold this token [5]
-- the top 10 hold 45.3%, the next 10 hold 10.8%, 10 to 40 hold 69.8% together [5]
+- 264,848 wallets hold this token [5]
+- the largest account holds 15.4% of supply [5]
+- the top 5 hold 34.1% [5]
+- the top 10 hold 45.3% [5]
+- the next 10 hold 10.8%, and the 40 largest hold 69.8% together [5]
 - everyone outside the top 40 holds the remaining 30.2% [5]
 - the deployer holds 0.0% of supply [5]
-- the buckets were computed at 2026-12-03T08:11:34Z [5]
+- two hosts read the top 10 independently: rugcheck top holders, geckoterminal holder buckets, within 3.3 points [5]
+- the buckets were computed at 2026-12-03T09:57:31Z [5]
+- the node also returned the 20 largest accounts, their share of supply could not be computed [5]
 
 ## Not measured
 - dd_comps: comparables need a Coingecko key
@@ -190,21 +233,20 @@ Verdict: **low risk on the 3 signals measured, 1 not measured**.
 Sources
 
 [1] geckoterminal token — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm
-     read at 2026-12-03T08:15:09.757Z
+     read at 2026-12-03T09:59:07.791Z
 [2] geckoterminal pools — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/pools?page=1
-     read at 2026-12-03T08:15:12.101Z
+     read at 2026-12-03T09:59:09.337Z
 [3] geckoterminal trades of the deepest pool — https://api.geckoterminal.com/api/v2/networks/solana/pools/EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx/trades
-     read at 2026-12-03T08:15:15.572Z
+     read at 2026-12-03T09:59:13.663Z
 [4] solana rpc getAccountInfo — https://api.mainnet-beta.solana.com
-     read at 2026-12-03T08:15:20.834Z
-[5] geckoterminal token info, holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/info
-     read at 2026-12-03T08:15:26.437Z
+     read at 2026-12-03T09:59:16.272Z
+[5] rugcheck top holders + geckoterminal holder buckets — https://api.geckoterminal.com/api/v2/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/info
+     read at 2026-12-03T09:59:32.194Z
 [6] dd_comps — https://api.coingecko.com/api/v3/coins
      no data: comparables need a Coingecko key
 
 Every figure above is followed by the source it came from. Where a tool could not
-answer, the memo says no data instead of guessing.
-</pre>
+answer, the memo says no data instead of guessing.</pre>
     </section>
 
   <div class="rule"></div>
@@ -213,19 +255,20 @@ answer, the memo says no data instead of guessing.
     Six frames: the problem, the six tools, a real run, the guard, and the same
     tools giving two different answers.
   </p>
-  <video controls preload="metadata" playsinline poster="" style="width:100%;border:1px solid #232c38;border-radius:12px;background:#111820" src="demo.mp4"></video>
+  <video controls preload="metadata" playsinline poster="screenshot.png" style="width:100%;border:1px solid #232c38;border-radius:12px;background:#111820" src="demo.mp4"></video>
 
   <div class="rule"></div>
   <h2 style="font-size:20px;margin:0 0 12px">Run the same thing</h2>
   <div class="cmd"><code>git clone https://github.com/Jonesc2321601/solagent-dd &amp;&amp; cd solagent-dd<br>
 cp .env.example .env<br>
 node src/cli.js EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v<br>
+node scripts/scorecard.mjs&nbsp;&nbsp;# the ten-mint table above<br>
 node src/cli.js --mcp&nbsp;&nbsp;# the same six tools over stdio MCP<br>
-node test/run.js&nbsp;&nbsp;# 14 offline tests, no network</code></div>
+node test/run.js&nbsp;&nbsp;# 21 offline tests, no network</code></div>
 
   <footer>
-    Built for the Superteam × Coingecko <strong>Long Tail</strong> hackathon,
-    track <em>AI agents with Coingecko data</em>. Source:
+    Built for <strong>Colosseum Eternal</strong> — one sprint, one project, judged on whether a
+    stranger can rerun it. Source:
     <a href="https://github.com/Jonesc2321601/solagent-dd">github.com/Jonesc2321601/solagent-dd</a>.
     MIT licensed.
   </footer>

@@ -133,6 +133,12 @@ export function verdictOf(bundle) {
       points -= 1;
       reasons.push(`only ${value.holders} wallets hold this token`);
     }
+    if (value.insiderWallets) {
+      reasons.push(`${value.insiderWallets} of the twenty largest accounts sit in a known insider cluster`);
+    }
+    if (value.spread !== null && value.spread > 0.1) {
+      reasons.push(`the two hosts disagree on the top 10 by ${Math.round(value.spread * 100)} points, so read the accounts yourself before sizing`);
+    }
   }
 
   // Flow and exit cost are reported but not scored: they describe the tape we
