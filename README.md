@@ -39,8 +39,12 @@ backed by a recorded tool result is not printed: the agent writes
 - A connection that resets is retried with backoff, because a host that drops one
   connection in two is not a host that has no data. A 404 is still an answer and
   is not retried.
-- The test suite covers the parsers, the retry rule, the cache window and the pool-depth
-  rule offline: 25 assertions, no network.
+- A live privilege is scored against the token's own peer group. A mint authority on
+  a memecoin is a hidden control and costs two points; on a fiat-backed stablecoin,
+  whose peers all hold the same key, it is printed and not scored. The category is
+  what decides, not a list of names baked into the code.
+- The test suite covers the parsers, the retry rule, the cache window, the pool-depth
+  rule and the privilege rule offline: 26 assertions, no network.
 
 All six readings are measured on a public connection. Comparables use the
 keyless Coingecko API: the mint maps to a coin by contract address, and the coin
