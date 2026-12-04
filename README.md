@@ -40,6 +40,11 @@ backed by a recorded tool result is not printed: the agent writes
   away.
 - `scripts/scorecard.mjs` runs the whole investigation over ten mints the reader
   already knows and writes `demo/scorecard/scorecard.md`, one row per token.
+- `scripts/daily.mjs` runs that table again, files it under
+  `demo/scorecard/history/<date>/`, and appends one row per day to
+  `demo/scorecard/history/index.md`, so a verdict that changes between two days is
+  visible as a change rather than a claim. Nothing in the tool is tuned per day: if
+  a band moves, something moved on chain.
 - A connection that resets is retried with backoff, because a host that drops one
   connection in two is not a host that has no data. A 404 is still an answer and
   is not retried.
@@ -59,7 +64,8 @@ tokens wins. When the section cannot be measured it says so in the same words as
 the rest of the memo.
 
 Two-minute walkthrough: `docs/demo.mp4`. The static page with both real memos is
-`docs/index.html`. The ten-mint table is `demo/scorecard/scorecard.md`.
+`docs/index.html`. The ten-mint table is `demo/scorecard/scorecard.md`, and the
+day-by-day version of that same table is `demo/scorecard/history/index.md`.
 
 ## The investigation
 
