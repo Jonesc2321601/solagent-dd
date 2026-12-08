@@ -262,5 +262,71 @@
         "measured": 6
       }
     ]
+  },
+  {
+    "date": "2026-12-08",
+    "ranAt": "2026-12-08T01:10:19.053Z",
+    "rows": [
+      {
+        "label": "USDC",
+        "verdict": "low",
+        "points": 2,
+        "measured": 6
+      },
+      {
+        "label": "WIF",
+        "verdict": "low",
+        "points": 2,
+        "measured": 6
+      },
+      {
+        "label": "JUP",
+        "verdict": "medium",
+        "points": 0,
+        "measured": 6
+      },
+      {
+        "label": "Bonk",
+        "verdict": "low",
+        "points": 2,
+        "measured": 6
+      },
+      {
+        "label": "PYTH",
+        "verdict": "low",
+        "points": 2,
+        "measured": 6
+      },
+      {
+        "label": "JTO",
+        "verdict": "low",
+        "points": 2,
+        "measured": 6
+      },
+      {
+        "label": "RAY",
+        "verdict": "medium",
+        "points": 0,
+        "measured": 6
+      },
+      {
+        "label": "W",
+        "verdict": "medium",
+        "points": 1,
+        "measured": 6
+      },
+      {
+        "label": "MEW",
+        "verdict": "medium",
+        "points": 0,
+        "measured": 6
+      },
+      {
+        "label": "PENGU",
+        "verdict": "low",
+        "points": 2,
+        "measured": 6
+      }
+    ]
   }
 ]
