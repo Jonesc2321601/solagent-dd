@@ -11,5 +11,6 @@ two rows was caused by something that changed on chain, because nothing in the t
 | 2026-12-06 | low +2 | low +2 | medium +0 | low +2 | low +2 | low +2 | medium +0 | medium +1 | medium +0 | low +2 |
 | 2026-12-07 | low +2 | low +2 | medium +0 | low +2 | low +2 | low +2 | medium +0 | medium +1 | medium +0 | low +2 |
 | 2026-12-08 | low +2 | low +2 | medium +0 | low +2 | low +2 | low +2 | medium +0 | medium +1 | medium +0 | low +2 |
+| 2026-12-09 | low +2 | low +2 | medium +0 | low +2 | low +2 | low +2 | medium +0 | medium +1 | medium +0 | low +2 |
 
 Per-run detail lives beside this file, in `<date>/scorecard.md` and `<date>/scorecard.json`.
