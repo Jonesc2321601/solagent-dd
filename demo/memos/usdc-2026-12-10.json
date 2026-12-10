@@ -1,0 +1,204 @@
+{
+  "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "measured": 6,
+  "missing": [],
+  "verdict": {
+    "level": "low",
+    "points": 2,
+    "used": 4,
+    "summary": "low risk from 4 scored signals, 6 readings in all",
+    "reasons": [
+      "the mint authority is live, which is how a fiat-backed issuer creates supply, so it is reported and not scored",
+      "the freeze authority is live too: the issuer can freeze balances, which is standard for a regulated stablecoin",
+      "the top 10 wallets hold 43% of supply",
+      "one wallet is 100% of the volume on that tape",
+      "the token is priced at 0.02x its category, which the market rarely leaves alone"
+    ],
+    "unmeasured": [],
+    "flow": {
+      "windowMinutes": 178.21666666666667,
+      "trades": 300,
+      "netUsd": 304.52203074563295,
+      "topWalletShare": 0.9999549071743047,
+      "exit10k": 0.003011363333137092
+    }
+  },
+  "evidence": [
+    {
+      "n": 1,
+      "tool": "dd_token",
+      "ask": "what the market says this mint is",
+      "endpoint": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "crossEndpoint": "https://api.dexscreener.com/latest/dex/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "label": "geckoterminal token, price cross-checked on dexscreener",
+      "value": {
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "priceUsd": 0.9984114729,
+        "crossCheck": {
+          "priceUsd": 1.0003,
+          "pair": "USDC / USDT",
+          "dexId": "raydium",
+          "liquidityUsd": 1692974.87,
+          "spread": 0.001888
+        },
+        "fdvUsd": 8701417704.36684,
+        "marketCapUsd": 69869056696.3489,
+        "totalSupply": 8715262134.284576,
+        "priceChange24h": null,
+        "totalReserveUsd": 298049271.29486376,
+        "volume24hUsd": 586849862.421997,
+        "supplyConverted": "divided by 10^6 to leave base units"
+      },
+      "at": "2026-12-10T03:06:36.200Z"
+    },
+    {
+      "n": 2,
+      "tool": "dd_pools",
+      "ask": "whether there is liquidity to get out of",
+      "endpoint": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/pools?page=1",
+      "label": "geckoterminal pools",
+      "value": {
+        "pools": 20,
+        "depthPools": 2,
+        "unbackedPools": 18,
+        "liquidityUsd": 894628511.5855,
+        "deepestPoolUsd": 880013482.4902,
+        "deepestPool": "MONERO / USDC",
+        "deepestPoolAddress": "72M2oFKRDEFFNkkRWL24uUtVbECgKeLdaFaaF3VQYKer",
+        "deepestPoolTrusted": true,
+        "volume24h": 106236418.36578389,
+        "buys24h": 43563,
+        "sells24h": 36629,
+        "oldestPoolHours": 5355.108389166667
+      },
+      "at": "2026-12-10T03:06:36.201Z"
+    },
+    {
+      "n": 3,
+      "tool": "dd_flow",
+      "ask": "whether money is arriving or leaving, and what an exit costs",
+      "endpoint": "https://api.geckoterminal.com/api/v2/networks/solana/pools/72M2oFKRDEFFNkkRWL24uUtVbECgKeLdaFaaF3VQYKer/trades",
+      "label": "geckoterminal trades of the deepest pool",
+      "value": {
+        "trades": 300,
+        "droppedAnomalous": 0,
+        "buyUsd": 2275930.3709188155,
+        "sellUsd": 2275625.84888807,
+        "netUsd": 304.52203074563295,
+        "grossUsd": 4551556.2198068835,
+        "netPerHourUsd": 102.52308151915071,
+        "wallets": 3,
+        "roundTripShare": 1,
+        "topWalletShare": 0.9999549071743047,
+        "medianTradeUsd": 15880.377067260386,
+        "largestTradeUsd": 16411.865384510726,
+        "windowMinutes": 178.21666666666667,
+        "from": "2026-12-09T23:42:56.000Z",
+        "to": "2026-12-10T02:41:09.000Z",
+        "pool": "MONERO / USDC",
+        "poolUsd": 880013482.4902,
+        "exit": {
+          "usd1000": {
+            "impact": 0.0000011363449351086515,
+            "fee": 0.003,
+            "total": 0.003001136344935109
+          },
+          "usd10000": {
+            "impact": 0.00001136333313709201,
+            "fee": 0.003,
+            "total": 0.003011363333137092
+          },
+          "usd100000": {
+            "impact": 0.0001136217112787083,
+            "fee": 0.003,
+            "total": 0.0031136217112787083
+          }
+        },
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "exitTrusted": true
+      },
+      "at": "2026-12-10T03:06:36.203Z"
+    },
+    {
+      "n": 4,
+      "tool": "dd_authorities",
+      "ask": "whether supply can still be changed",
+      "endpoint": "https://api.mainnet-beta.solana.com",
+      "label": "solana rpc getAccountInfo",
+      "value": {
+        "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "decimals": 6,
+        "supply": 8684061403.652262,
+        "mintAuthority": "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG",
+        "freezeAuthority": "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar",
+        "epoch": 1110,
+        "slot": 479642253
+      },
+      "at": "2026-12-10T03:06:43.838Z"
+    },
+    {
+      "n": 5,
+      "tool": "dd_holders",
+      "ask": "who holds the float",
+      "endpoint": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/info",
+      "label": "rugcheck top holders + geckoterminal holder buckets",
+      "value": {
+        "holders": 9677751,
+        "top1Share": null,
+        "top5Share": null,
+        "top10Share": 0.430696,
+        "top40Share": 0.528829,
+        "nextTenShare": 0.049574999999999994,
+        "nextTwentyShare": 0.048558000000000004,
+        "restShare": 0.471171,
+        "lastUpdated": "2026-12-10T02:56:21Z",
+        "developerShare": 0,
+        "honeypot": "unknown",
+        "gtScore": 79.22077922077922,
+        "accounts": null,
+        "largest": null,
+        "rpcShare": null,
+        "sources": [
+          "rugcheck top holders",
+          "geckoterminal holder buckets"
+        ],
+        "spread": null,
+        "insiderWallets": null
+      },
+      "at": "2026-12-10T03:06:45.538Z"
+    },
+    {
+      "n": 6,
+      "tool": "dd_comps",
+      "ask": "what the token's own category pays for a dollar of volume",
+      "endpoint": "https://api.coingecko.com/api/v3/coins/solana/contract/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false",
+      "label": "coingecko usd-stablecoin comparables, 157 peers",
+      "value": {
+        "coingeckoId": "usd-coin",
+        "symbol": "USDC",
+        "category": "USD Stablecoin",
+        "categorySlug": "usd-stablecoin",
+        "peers": 157,
+        "peersWithBoth": 134,
+        "fdvUsd": 69975020176,
+        "volume24hUsd": 17357106252,
+        "marketCapUsd": 69970419948,
+        "ownMultiple": 4.03,
+        "medianMultiple": 163.62,
+        "ratio": 0.02,
+        "chainLabel": false,
+        "peerNames": [
+          "USDT",
+          "USDC",
+          "USDS",
+          "USDE",
+          "DAI"
+        ]
+      },
+      "at": "2026-12-10T03:06:45.543Z"
+    }
+  ],
+  "narration": null
+}

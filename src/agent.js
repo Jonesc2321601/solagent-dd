@@ -3,7 +3,7 @@
 // The memo then prints "no data" and names the reason, so a reader can tell a
 // clean token from an unmeasured one.
 
-import { ddToken, ddPools, ddAuthorities, ddHolders, ddComps, ddFlow } from "./tools.js";
+import { ddToken, ddPools, ddAuthorities, ddHolders, ddComps, ddFlow, PRICE_AGREEMENT } from "./tools.js";
 
 export const PLAN = [
   { tool: "dd_token", ask: "what the market says this mint is" },
@@ -175,6 +175,15 @@ export function verdictOf(bundle) {
       topWalletShare: flow.value.topWalletShare,
       exit10k: exit10k ? exit10k.total : null,
     };
+  }
+
+  // Price agreement across two hosts is reported, not scored: both numbers can be
+  // right about different pools. Past two percent it is a real disagreement, and
+  // the reader has to know which host they are trusting before sizing a trade.
+  const token = get("dd_token");
+  const cross = token && token.value ? token.value.crossCheck : null;
+  if (cross && !cross.missing && cross.spread !== null && cross.spread > PRICE_AGREEMENT) {
+    reasons.push(`two hosts price this token ${(cross.spread * 100).toFixed(1)}% apart, so one of them is reading a pool the other is not`);
   }
 
   if (comps && comps.value.ratio !== null) {

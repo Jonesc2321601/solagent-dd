@@ -13,7 +13,7 @@ import { exitCost, summariseTrades, flowSummary } from "../src/flow.js";
 import { parseDistribution } from "../src/holders.js";
 import { isTransient } from "../src/http.js";
 import { topShares, deepestMarket, summariseReport } from "../src/rugcheck.js";
-import { depthTrusted, rowsFromPairs } from "../src/tools.js";
+import { depthTrusted, rowsFromPairs, priceAgreement, bestPairPrice, PRICE_AGREEMENT } from "../src/tools.js";
 import { multiple, median, slugFor, summariseComps } from "../src/comps.js";
 import { cacheFresh } from "../src/http.js";
 
@@ -359,4 +359,59 @@ test("a coin with no value or no volume reports a missing multiple, never a zero
   assert.equal(value.medianMultiple, null);
   assert.equal(value.ratio, null);
   assert.equal(value.peers, 0);
+});
+
+// --- the price cross-check ------------------------------------------------------
+
+function withCross(check, endpoint) {
+  const base = bundle();
+  const [token, ...rest] = base.evidence;
+  return { ...base, evidence: [{ ...token, crossEndpoint: endpoint, value: { ...token.value, crossCheck: check } }, ...rest] };
+}
+
+test("two prices agree or they do not, and a missing price is neither", () => {
+  assert.equal(PRICE_AGREEMENT, 0.02);
+  assert.deepEqual(priceAgreement(1, 1), { spread: 0, agree: true });
+  assert.equal(priceAgreement(1, 1.015).agree, true);
+  assert.equal(priceAgreement(1, 1.05).agree, false);
+  assert.equal(priceAgreement(1, 1.05).spread, 0.047619);
+  assert.equal(priceAgreement(null, 1), null);
+  assert.equal(priceAgreement(1, 0), null);
+  assert.equal(priceAgreement(0, 1), null);
+});
+
+test("the cross-check reads the deepest pair, not the first one listed", () => {
+  const best = bestPairPrice([
+    { priceUsd: "0.5", liquidity: { usd: 1000 }, baseToken: { symbol: "WIF" }, quoteToken: { symbol: "SOL" }, dexId: "raydium" },
+    { priceUsd: "0.501", liquidity: { usd: 900000 }, baseToken: { symbol: "WIF" }, quoteToken: { symbol: "USDC" }, dexId: "orca" },
+    { priceUsd: null, liquidity: { usd: 5000000 }, baseToken: { symbol: "WIF" }, quoteToken: { symbol: "USDT" } },
+  ]);
+  assert.equal(best.dexId, "orca");
+  assert.equal(best.pair, "WIF / USDC");
+  assert.equal(best.priceUsd, 0.501);
+  assert.equal(best.liquidityUsd, 900000);
+  assert.equal(bestPairPrice([]), null);
+  assert.equal(bestPairPrice([{ liquidity: { usd: 10 } }]), null);
+});
+
+test("the memo prints the second host's price and says where it read it", () => {
+  const endpoint = "https://api.dexscreener.com/latest/dex/tokens/" + MINT;
+  const agree = withCross({ priceUsd: 1.0002, pair: "USDC / USDT", dexId: "orca", liquidityUsd: 4000000, spread: 0.0001 }, endpoint);
+  const memo = renderMemo(agree, verdictOf(agree));
+  assert.match(memo, /a second host prices USDC \/ USDT on orca at \$1\.00, 0\.01% apart from the figure above \[1\]/);
+  assert.match(memo, /\[1\] geckoterminal token — https:\/\/api\.geckoterminal\.com\/x\n     cross-checked on https:\/\/api\.dexscreener\.com\/latest\/dex\/tokens\//);
+  // a cross-check that could not run leaves the price reading in place
+  const quiet = renderMemo(withCross({ missing: true, reason: "429 Too many requests" }, endpoint), verdictOf(withCross({ missing: true, reason: "429 Too many requests" }, endpoint)));
+  assert.match(quiet, /the second price host did not answer \(429 Too many requests\), so the price above is one host's word \[1\]/);
+  assert.match(quiet, /\[1\] geckoterminal token — [^\n]*\n     cross-checked on [^\n]*\n     read at /);
+});
+
+test("a price split past two percent is named in the verdict, and a split under it is not", () => {
+  const wide = withCross({ priceUsd: 1.05, pair: "USDC / USDT", dexId: "orca", liquidityUsd: 4000000, spread: 0.047619 }, "https://api.dexscreener.com/x");
+  const verdict = verdictOf(wide);
+  assert.ok(verdict.reasons.some((reason) => /two hosts price this token 4\.8% apart/.test(reason)));
+  assert.equal(verdict.used, 2, "a reported reading does not become a scored signal");
+
+  const tight = withCross({ priceUsd: 1.0002, pair: "USDC / USDT", dexId: "orca", liquidityUsd: 4000000, spread: 0.0001 }, "https://api.dexscreener.com/x");
+  assert.ok(!verdictOf(tight).reasons.some((reason) => /two hosts price/.test(reason)));
 });

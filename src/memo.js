@@ -42,6 +42,7 @@ function sourceTable(evidence) {
   for (const item of evidence) {
     const head = `[${item.n}] ${item.label || item.tool} — ${item.endpoint}`;
     lines.push(head);
+    if (item.crossEndpoint) lines.push(`     cross-checked on ${item.crossEndpoint}`);
     lines.push(item.missing ? `     no data: ${item.reason}` : `     read at ${item.at}`);
   }
   return lines;
@@ -71,6 +72,17 @@ export function renderMemo(bundle, verdict) {
   lines.push("## What the market says");
   if (token) {
     lines.push(`- price ${compactUsd(token.value.priceUsd)} [${token.n}], 24h move ${token.value.priceChange24h === null ? "no data" : `${token.value.priceChange24h.toFixed(1)}%`} [${token.n}]`);
+    const cross = token.value.crossCheck;
+    if (cross && cross.missing) {
+      lines.push(`- the second price host did not answer (${cross.reason}), so the price above is one host's word [${token.n}]`);
+    } else if (cross) {
+      const apart = cross.spread === null
+        ? "which the first host gave no dollar price to compare with"
+        : cross.spread === 0
+          ? "the same to two decimals"
+          : `${pct(cross.spread, 2)} apart from the figure above`;
+      lines.push(`- a second host prices ${cross.pair}${cross.dexId ? ` on ${cross.dexId}` : ""} at ${compactUsd(cross.priceUsd)}, ${apart} [${token.n}]`);
+    }
     lines.push(`- market cap ${compactUsd(token.value.marketCapUsd)} [${token.n}], supply ${number(token.value.totalSupply, 0)} [${token.n}]`);
     if (token.value.supplyConverted) lines.push(`  supply figure ${token.value.supplyConverted}`);
   } else {

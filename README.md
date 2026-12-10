@@ -55,6 +55,28 @@ backed by a recorded tool result is not printed: the agent writes
 - The test suite covers the parsers, the retry rule, the cache window, the pool-depth
   rule and the privilege rule offline: 26 assertions, no network.
 
+### Week 1, middle of the week: the price is read twice
+
+- **A price now has to survive a second host.** `dd_token` reads the token from
+  GeckoTerminal and then reads the same mint on DexScreener, takes the pair with the
+  most money behind it (not the first one listed), and prints how far apart the two
+  dollar prices are: `a second host prices $WIF / SOL on raydium at $0.12, 0.06% apart
+  from the figure above [1]`. Both endpoints appear in the source table. The gap is
+  reported, never scored, because two hosts can both be right about different pools;
+  past two percent the verdict names the split and stops short of choosing a side.
+  A cross-check that could not run is printed as a reading that did not happen, not
+  as agreement and not as a zero.
+- **`examples/mcp-session.jsonl` is a recorded session, not a written example.**
+  `scripts/mcp-session.mjs` emits the JSON-RPC lines a client sends, the server answers
+  them over stdio, and a second pass pairs each reply with its request and the moment
+  it arrived. The file shows something worth knowing before you build a client: this
+  server answers each call as it finishes, so replies can arrive out of order — match
+  on `id`, not on position. Regenerate it with the pipeline in
+  [Call it from another agent](#call-it-from-another-agent).
+- **Two fresh runs** with the cross-check in place are in `demo/memos/`:
+  `usdc-2026-12-10.md` and `wif-2026-12-10.md`, plus the evidence bundle for the first.
+  The suite is now 30 assertions, still offline.
+
 All six readings are measured on a public connection. Comparables use the
 keyless Coingecko API: the mint maps to a coin by contract address, and the coin
 is compared with the tokens Coingecko files beside it. Chain-wide labels such as
@@ -141,7 +163,7 @@ node examples/mcp-call.mjs EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm
 ```
 
 ```
-server: solagent-dd 0.1.0
+server: solagent-dd 0.2.0
 tools: dd_token, dd_pools, dd_holders, dd_authorities, dd_flow, dd_comps
 
 dd_flow (isError=false):
@@ -156,21 +178,32 @@ A tool that cannot read its data answers with `isError: true` and a `reason`,
 so the calling agent can decide to continue with what it has instead of
 inventing the missing number.
 
+To record a session instead of just reading one, pipe the requests through the
+server and back into the recorder. Nothing here needs a library, and the file that
+lands in `examples/mcp-session.jsonl` is the bytes that came back:
+
+```sh
+node scripts/mcp-session.mjs <mint> \
+  | node src/cli.js --mcp \
+  | node scripts/mcp-session.mjs --record <mint> --out examples/mcp-session.jsonl
+```
+
 ## What a memo looks like
 
-This is a real run (2026-12-03, `demo/memos/wif.md`), trimmed:
+This is a real run (2026-12-10, `demo/memos/wif-2026-12-10.md`), trimmed:
 
 ```
 # dogwifhat ($WIF) — due diligence
 
-mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-03T09:59:00.140Z
+mint `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, run 2026-12-10T03:06:55.487Z
 
 Verdict: **low risk from 4 scored signals, 6 readings in all**.
 - the top 10 wallets hold 45% of supply
-- one wallet is 56% of the volume on that tape
+- one wallet is 76% of the volume on that tape
 
 ## What the market says
-- price $0.13 [1], 24h move no data [1]
+- price $0.12 [1], 24h move no data [1]
+- a second host prices $WIF / SOL on raydium at $0.12, 0.06% apart from the figure above [1]
 - market cap $129.42m [1], supply 998,836,267 [1]
   supply figure divided by 10^6 to leave base units
 

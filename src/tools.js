@@ -69,7 +69,7 @@ function poolRows(pools) {
 export async function ddToken(cfg, mint) {
   const attempts = [
     { base: ONCHAIN, url: `${ONCHAIN}/networks/solana/tokens/${mint}`, label: "coingecko onchain token", needsKey: true },
-    { base: GECKO, url: `${GECKO}/networks/solana/tokens/${mint}`, label: "geckoterminal token", needsKey: false },
+    { base: GECKO, url: `${GECKO}/networks/solana/tokens/${mint}`, label: "geckoterminal token, price cross-checked on dexscreener", needsKey: false },
   ];
   for (const attempt of attempts) {
     if (attempt.needsKey && !cfg.key) continue;
@@ -77,15 +77,23 @@ export async function ddToken(cfg, mint) {
       const body = await getJson(attempt.url, { headers: headers(cfg), proxy: cfg.proxy, timeoutMs: cfg.timeoutMs });
       const attr = (body && (body.data && body.data.attributes)) || {};
       if (!attr.address) continue;
+      const priceUsd = usd(Number(attr.price_usd));
+      // The same token, at the same moment, on a second host. A single host can be
+      // right about the token and wrong about the price (a stale pool, a pool the
+      // other host does not index), and the memo should say so rather than print one
+      // number as if two hosts had agreed on it.
+      const cross = await readSecondPrice(cfg, mint, priceUsd);
       return {
         tool: "dd_token",
         endpoint: attempt.url,
+        crossEndpoint: cross.endpoint,
         label: attempt.label,
         value: {
           mint: attr.address,
           name: attr.name || "",
           symbol: attr.symbol || "",
-          priceUsd: usd(Number(attr.price_usd)),
+          priceUsd,
+          crossCheck: cross.check,
           fdvUsd: usd(Number(attr.fdv_usd)),
           marketCapUsd: usd(Number(attr.market_cap_usd)),
           totalSupply: usd(Number(attr.total_supply)),
@@ -105,6 +113,64 @@ export async function ddToken(cfg, mint) {
 }
 
 const DEXSCREENER = "https://api.dexscreener.com/latest/dex/tokens";
+
+// Two hosts pricing the same token should agree to within a hair. Two percent is
+// wide enough for the fee tier of the deepest pool and the moment between two
+// reads, and narrow enough that a real disagreement cannot hide inside it.
+export const PRICE_AGREEMENT = 0.02;
+
+// The relative gap between two dollar prices per token, or null when either side
+// has no usable number. A missing price is not a match and not a mismatch.
+export function priceAgreement(primary, secondary) {
+  if (!Number.isFinite(primary) || primary <= 0) return null;
+  if (!Number.isFinite(secondary) || secondary <= 0) return null;
+  const spread = Math.abs(primary - secondary) / Math.max(primary, secondary);
+  return { spread: Number(spread.toFixed(6)), agree: spread <= PRICE_AGREEMENT };
+}
+
+// The pair a token is actually priced in: the one with the most money behind it,
+// not the first one the host happened to list. Pairs with no dollar price are not
+// candidates, because a price the host could not state cannot be compared.
+export function bestPairPrice(pairs) {
+  const rows = (pairs || []).filter((pair) => pair && Number(pair.priceUsd) > 0);
+  if (!rows.length) return null;
+  const money = (pair) => Number((pair.liquidity || {}).usd) || 0;
+  const best = rows.reduce((a, b) => (money(b) > money(a) ? b : a));
+  const liquidity = Number((best.liquidity || {}).usd);
+  return {
+    priceUsd: Number(best.priceUsd),
+    pair: `${(best.baseToken || {}).symbol || "?"} / ${(best.quoteToken || {}).symbol || "?"}`,
+    dexId: best.dexId || null,
+    liquidityUsd: Number.isFinite(liquidity) ? liquidity : null,
+  };
+}
+
+// A second read of the same mint on a host the pools step may already have used.
+// It never throws: a cross-check that could not run is recorded as a reading that
+// did not happen, and the price above stands as one host's word.
+export async function readSecondPrice(cfg, mint, primaryPriceUsd) {
+  const endpoint = `${DEXSCREENER}/${mint}`;
+  try {
+    const body = await getJson(endpoint, { headers: headers(cfg), proxy: cfg.proxy, timeoutMs: cfg.timeoutMs });
+    const best = bestPairPrice((body && body.pairs) || []);
+    if (!best) {
+      return { endpoint, check: { missing: true, reason: "the second host listed no pair with a dollar price" } };
+    }
+    const agreement = priceAgreement(primaryPriceUsd, best.priceUsd);
+    return {
+      endpoint,
+      check: {
+        priceUsd: best.priceUsd,
+        pair: best.pair,
+        dexId: best.dexId,
+        liquidityUsd: best.liquidityUsd,
+        spread: agreement ? agreement.spread : null,
+      },
+    };
+  } catch (err) {
+    return { endpoint, check: { missing: true, reason: err.message } };
+  }
+}
 
 // DexScreener pairs, mapped onto the row shape the depth rule and the memo already use.
 export function rowsFromPairs(pairs) {
